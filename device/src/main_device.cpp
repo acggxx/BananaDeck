@@ -218,10 +218,10 @@ int main(int argc, char** argv) {
   Shared shared;
   std::string token;
   if (const char* t = std::getenv("BANANADECK_TOKEN")) token = t;
-  else token = readTrim("/data/BananaDeck/token.txt");
+  else token = readTrim(dataRoot + "/token.txt");
   std::string manualHost;
   if (const char* h = std::getenv("BANANADECK_HOST")) manualHost = h;
-  else manualHost = readTrim("/data/BananaDeck/host.txt");
+  else manualHost = readTrim(dataRoot + "/host.txt");
   logf("token=%s host=%s", token.empty() ? "(none)" : "(set)", manualHost.empty() ? "(auto)" : manualHost.c_str());
 
   NetClient net(shared, token, manualHost);
