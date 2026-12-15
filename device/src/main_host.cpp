@@ -7,6 +7,10 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include "app.h"
 #include "canvas.h"
 #include "model.h"
@@ -91,24 +95,44 @@ static State mockState() {
   s.batt_full = false;
   s.unread_qq = 1;
   s.unread_wechat = 2;
+  s.unread_discord = 1;
   double base = 1797325000.0;
   s.notifies = {
-      {3, "wechat", "老婆", "下班顺路带瓶牛奶，家里没了", base - 20},
-      {2, "qq", "开黑小队(4)", "阿杰：今晚 9 点来不来？就差你一个了", base - 130},
-      {1, "wechat", "文件传输助手", "[文件] 发票-12月.pdf", base - 420},
+      {4, "discord", "Rust 开黑群", "Alex：今晚 10 点 Rust wipe，上号吗？", base - 12},
+      {3, "wechat", "老婆", "下班顺路带瓶牛奶，家里没了", base - 95},
+      {2, "qq", "开黑小队(4)", "阿杰：今晚 9 点来不来？就差你一个了", base - 240},
   };
-  s.last_notify_id = 3;
+  s.last_notify_id = 4;
   return s;
+}
+
+int hostDefaultLang() {
+#ifdef _WIN32
+  int id = int(GetUserDefaultUILanguage() & 0x3FF);
+  return id == 0x04 ? LANG_ZH : LANG_EN;
+#else
+  return LANG_ZH;
+#endif
 }
 
 int main(int argc, char** argv) {
   std::string fonts = "D:/WANDA/BananaDeck/device/assets/fonts";
   std::string out = "D:/WANDA/BananaDeck/build/shots";
   std::string themeName = "pink";
+  std::string langOpt = "";
   for (int i = 1; i + 1 < argc; ++i) {
     if (std::string(argv[i]) == "--fonts") fonts = argv[++i];
     else if (std::string(argv[i]) == "--out") out = argv[++i];
     else if (std::string(argv[i]) == "--theme") themeName = argv[++i];
+    else if (std::string(argv[i]) == "--lang") langOpt = argv[++i];
+  }
+  // Language: --lang > BANANADECK_LANG / LANG env > Windows UI language.
+  {
+    int l = -1;
+    if (!langOpt.empty()) l = langFromCode(langOpt);
+    if (l < 0) l = detectLangEnv();
+    if (l < 0) l = hostDefaultLang();
+    setLang(l);
   }
   theme::applyTheme(theme::themeFromName(themeName));
   Canvas c(1024, 1536);

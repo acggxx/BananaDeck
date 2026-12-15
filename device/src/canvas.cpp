@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 
 #ifndef M_PI
@@ -403,6 +404,10 @@ std::vector<std::string> Canvas::wrapText(int face, int size, int maxW, const st
         return false;
     }
   };
+  auto isWordChar = [](uint32_t c) {
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+           c == '_' || c == '-' || c == '/' || c == '.' || c == '+' || c == '#';
+  };
   auto widthOf = [&](uint32_t cp) { return textWidth(face, size, utf8Encode(cp)); };
   auto toStr = [](const std::vector<uint32_t>& v) {
     std::string r;
@@ -448,14 +453,30 @@ std::vector<std::string> Canvas::wrapText(int face, int size, int maxW, const st
     }
     int cw = widthOf(cp);
     if (!cur.empty() && curW + cw > maxW) {
-      if (isNoStart(cp) && cur.size() >= 2) {
-        // Kinsoku: keep closing punctuation with the preceding character.
+      if (isNoStart(cp) && cp >= 0x80 && cur.size() >= 2) {
+        // Kinsoku: keep closing (CJK) punctuation with the preceding character.
         uint32_t moved = cur.back();
         cur.pop_back();
         lines.push_back(cur);
         cur.clear();
         cur.push_back(moved);
         curW = widthOf(moved);
+      } else if (isWordChar(cp)) {
+        // Keep ASCII words together: move the trailing partial word to the next line.
+        size_t k = cur.size();
+        while (k > 0 && isWordChar(cur[size_t(k - 1)])) --k;
+        if (k > 0 && k < cur.size()) {
+          std::vector<uint32_t> tail(cur.begin() + std::ptrdiff_t(k), cur.end());
+          cur.resize(k);
+          lines.push_back(cur);
+          cur = tail;
+          curW = 0;
+          for (uint32_t tc : cur) curW += widthOf(tc);
+        } else {
+          lines.push_back(cur);
+          cur.clear();
+          curW = 0;
+        }
       } else {
         lines.push_back(cur);
         cur.clear();

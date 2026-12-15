@@ -58,7 +58,7 @@ README_FIRST = """BananaDeck {ver} —— BananaOS 双屏电脑副驾（aarch64 
 电脑端（Windows）
   解压 BananaDeck-PC-{ver}.zip，双击 BananaDeck-PC.bat（独立 exe，无需 Python / pip / 额外依赖）
   没开电脑端时可用 BananaDeck-PC-demo.bat 看演示
-  QQ 走 Windows 通知镜像（需允许通知访问）；微信 4.x 不走系统通知，由电脑端识别微信气泡 / 聊天列表
+  QQ / Discord 走 Windows 通知镜像（需允许通知访问，Discord 需在客户端开启桌面通知）；微信 4.x 不走系统通知，由电脑端识别微信气泡 / 聊天列表
   （建议保持微信窗口打开，未退出登录）。
   CPU 温度由内置 LibreHardwareMonitorLib 读取，需要系统装有 PawnIO 驱动
   （管理员终端 winget install namazso.PawnIO，装完重开电脑端）；没有驱动时仅 CPU 温度显示 --°C。
@@ -101,8 +101,8 @@ README_ROOT = """BananaDeck {ver} —— 直接放根目录版
    CPU 温度由内置 LibreHardwareMonitorLib 读取，需要 PawnIO 驱动
    （管理员终端 winget install namazso.PawnIO），否则 CPU 温度显示 --°C。
    首次运行若 Windows 弹通知授权 / 防火墙，选“允许专用网络”。
-3. 掌机和电脑在同一个 WiFi / 局域网；打开后自动发现电脑，连上后上屏出现 QQ/微信消息。
-4. 消息同步：QQ 走 Windows 系统通知（需允许通知访问）；微信 4.x 不走系统通知，
+3. 掌机和电脑在同一个 WiFi / 局域网；打开后自动发现电脑，连上后上屏出现 QQ / 微信 / Discord 消息。
+4. 消息同步：QQ / Discord 走 Windows 系统通知（需允许通知访问，Discord 需在客户端开启桌面通知）；微信 4.x 不走系统通知，
    电脑端通过截图 + Windows OCR 识别右下角新消息气泡和聊天列表红色未读角标，
    请保持微信登录、窗口开着（不要退出）。
 5. 没开电脑想看效果：双击 BananaDeck-PC-demo.bat（演示模式）。
@@ -111,12 +111,16 @@ README_ROOT = """BananaDeck {ver} —— 直接放根目录版
 ----------
   * 双屏：上屏时钟 + 消息列表，下屏电脑概览 / 连接页。
   * 概览：CPU / 内存 / GPU 环形仪表，网络速率与 60 秒曲线，系统信息卡（含掌机电量）。
-  * 消息：QQ / 微信卡片，标题大字体、图标与文字居中，最多显示 3 条，Y 清空。
-  * 三套主题：粉色（珊瑚粉浅色底，默认）/ 蓝色（金属蓝）/ 黑色（纯黑底红字红描边）。
-    按 SELECT 或触摸下屏底部「主题」按钮循环切换，自动保存到 /data/BananaDeck/theme.txt。
+  * 消息：QQ / 微信 / Discord 卡片，应用色方标、大字号标题与正文，最多显示 3 条，Y 清空。
+  * 连接与设置页内嵌 Releases 下载二维码（https://github.com/acggxx/BananaDeck/releases/），
+    未连接 / 已连接两种状态都能直接扫码下载电脑端。
+  * 三套主题：粉色（珊瑚粉浅色底，默认）/ 蓝色（金属蓝）/ 黑色（EVA 初号机配色：
+    深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄 #F4A81B 文字）。
+    按 SELECT 或触摸下屏底部主题按钮循环切换，自动保存到 /data/BananaDeck/theme.txt。
   * 按键：A/L1/R1 切换下屏页面，B 返回/退出，Y 清消息，X 重新搜索电脑，
     SELECT 切主题，START/MODE 退出；下屏底部页签和主题按钮都可触摸。
-  * 界面：直角像素网格风（40px 页边距、2px 描边、4px 硬阴影、0 圆角），字体放大更易读。
+  * 界面：直角像素网格风（40px 页边距、2px 描边、4px 硬阴影、0 圆角），字体整体放大
+    （最小 20px、正文 22–24px、标题 30–38px）；中英文界面随系统语言自动切换。
 
 删掉的话
 --------
@@ -190,12 +194,16 @@ def handheld_files() -> list[tuple[str, str, int]]:
     for fn in ("PixelifySans-Medium.ttf", "fusion-pixel-12px-proportional-zh_hans.ttf", "OFL-fusion-pixel.txt"):
         files.append(("BananaDeck/assets/fonts/" + fn, os.path.join(fonts_dir, fn), 0o644))
     shots_dir = os.path.join(ROOT, "docs", "screenshots")
-    for fn in ("top.png", "bottom.png", "connect.png", "preview.png",
-               "theme-pink.png", "theme-blue.png", "theme-black.png"):
+    for fn in ("top.png", "bottom.png", "connect.png", "settings.png", "preview.png",
+               "theme-pink.png", "theme-blue.png", "theme-black.png",
+               "top-en.png", "bottom-en.png", "connect-en.png", "settings-en.png", "preview-en.png",
+               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png"):
         files.append(("BananaDeck/screenshots/" + fn, os.path.join(shots_dir, fn), 0o644))
     # docs/screenshots are referenced from README as docs/screenshots/... -> mirror that path too.
-    for fn in ("top.png", "bottom.png", "connect.png", "preview.png", "icon.png",
-               "theme-pink.png", "theme-blue.png", "theme-black.png"):
+    for fn in ("top.png", "bottom.png", "connect.png", "settings.png", "preview.png", "icon.png",
+               "theme-pink.png", "theme-blue.png", "theme-black.png",
+               "top-en.png", "bottom-en.png", "connect-en.png", "settings-en.png", "preview-en.png",
+               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png"):
         files.append(("BananaDeck/docs/screenshots/" + fn, os.path.join(shots_dir, fn), 0o644))
     return files
 

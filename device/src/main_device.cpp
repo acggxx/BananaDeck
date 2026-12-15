@@ -183,6 +183,14 @@ int main(int argc, char** argv) {
   }
 
   Canvas canvas(1024, 1536);
+  // UI language: BANANADECK_LANG override -> BananaOS settings.conf -> LANG -> Chinese.
+  {
+    int l = detectLangEnv();
+    if (l < 0) l = detectLangSettingsFile("/data/banana/settings.conf");
+    if (l < 0) l = LANG_ZH;
+    setLang(l);
+    logf("lang: %s", langName());
+  }
   if (!canvas.loadFonts(fonts)) {
     logf("cannot load fonts in %s", fonts.c_str());
     return 2;
@@ -267,7 +275,7 @@ int main(int argc, char** argv) {
       net.sendClearNotify();
       std::lock_guard<std::mutex> lk(shared.mu);
       shared.state.notifies.clear();
-      shared.state.unread_qq = shared.state.unread_wechat = 0;
+      shared.state.unread_qq = shared.state.unread_wechat = shared.state.unread_discord = 0;
       shared.state.last_notify_id = 0;
       logf("key Y: clear notifications");
     }
@@ -275,12 +283,12 @@ int main(int argc, char** argv) {
       cycleTheme();
     }
     if (in.tap) {
-      // Footer tabs live at local bottom y 676..736; theme button at x 246..390.
+      // Footer tabs live at local bottom y 688..744; theme chip at x 302..418.
       logf("tap %.0f,%.0f", in.tapX, in.tapY);
-      if (in.tapY >= 676 && in.tapY <= 736) {
-        if (in.tapX >= 40 && in.tapX <= 132) { if (app.page != 0) logf("tap: page -> 0"); app.page = 0; }
-        else if (in.tapX >= 140 && in.tapX <= 232) { if (app.page != 1) logf("tap: page -> 1"); app.page = 1; }
-        else if (in.tapX >= 246 && in.tapX <= 392) { cycleTheme(); }
+      if (in.tapY >= 680 && in.tapY <= 752) {
+        if (in.tapX >= 40 && in.tapX <= 160) { if (app.page != 0) logf("tap: page -> 0"); app.page = 0; }
+        else if (in.tapX >= 170 && in.tapX <= 290) { if (app.page != 1) logf("tap: page -> 1"); app.page = 1; }
+        else if (in.tapX >= 302 && in.tapX <= 418) { cycleTheme(); }
       }
     }
     if (app.page != page) {
@@ -325,10 +333,10 @@ int main(int argc, char** argv) {
       static double lastPrint = -1.0;
       if (snap.last_state_time != lastPrint) {
         lastPrint = snap.last_state_time;
-        std::printf("[probe] conn=%d pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d batt=%d\n",
+        std::printf("[probe] conn=%d pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d/%d batt=%d\n",
                     snap.connected ? 1 : 0, snap.pc_name.c_str(), snap.cpu_pct, snap.mem_pct,
                     snap.has_gpu_pct ? snap.gpu_pct : -1.0, snap.notifies.size(), snap.unread_qq,
-                    snap.unread_wechat, snap.has_batt ? snap.batt_pct : -1);
+                    snap.unread_wechat, snap.unread_discord, snap.has_batt ? snap.batt_pct : -1);
       }
     } else {
       display.present(canvas.pixels().data(), 1024, 1536);

@@ -68,7 +68,7 @@ struct State {
   bool batt_full = false;
 
   std::vector<Notify> notifies;  // newest first
-  int unread_qq = 0, unread_wechat = 0;
+  int unread_qq = 0, unread_wechat = 0, unread_discord = 0;
   int last_notify_id = 0;
 
   std::vector<Beacon> beacons;

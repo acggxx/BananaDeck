@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "i18n.h"
+
 namespace bd {
 
 struct Color {
@@ -44,11 +46,11 @@ inline Color WARN = rgb(0x8A5316);
 inline Color ERR = rgb(0xB83E3E);
 inline Color QQ = rgb(0x2CA9F7);
 inline Color WECHAT = rgb(0x2DCE6A);
+inline Color DISCORD = rgb(0x5865F2);
 inline Color ON_ACCENT = rgb(0xFFF9F7);
 
 inline int current = 0;
 inline const char* const NAMES[3] = {"pink", "blue", "black"};
-inline const char* const LABELS[3] = {"粉色", "蓝色", "黑色"};
 
 inline void applyTheme(int id) {
   id = ((id % 3) + 3) % 3;
@@ -61,7 +63,7 @@ inline void applyTheme(int id) {
     TEXT = rgb(0x3A2223); TEXT_DIM = rgb(0x6B4443); TEXT_FAINT = rgb(0x805755);
     LINE = rgb(0xD9A6A0); BORDER = rgb(0x4A2B2C); SHADOW = rgb(0xB8847E);
     OK = rgb(0x1F7E62); BLUE = rgb(0x3F58B5); WARN = rgb(0x8A5316); ERR = rgb(0xB83E3E);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0xFFF9F7);
+    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0xFFF9F7);
   } else if (id == 1) {
     // 蓝色 — 深靛蓝机身色：平涂背景，亮蓝描边
     BG = rgb(0x080B1A); BG_TOP = BG; BG_BOT = BG;
@@ -70,16 +72,16 @@ inline void applyTheme(int id) {
     TEXT = rgb(0xF4F6FF); TEXT_DIM = rgb(0xC0CBEA); TEXT_FAINT = rgb(0x98A6CC);
     LINE = rgb(0x33406F); BORDER = rgb(0x4A5B9E); SHADOW = rgb(0x04060F);
     OK = rgb(0x4ECBA1); BLUE = rgb(0x7F97F5); WARN = rgb(0xEFB25E); ERR = rgb(0xF27080);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0xFFFFFF);
+    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0xFFFFFF);
   } else {
-    // 黑色 — 纯黑底 + 红色文字 / 红色描边
-    BG = rgb(0x050506); BG_TOP = BG; BG_BOT = BG;
-    SURFACE = rgb(0x0E0E11); SURFACE2 = rgb(0x16161A); SURFACE3 = rgb(0x222228);
-    ACCENT = rgb(0xFF3B3B); ACCENT_SOFT = rgb(0x3A1212);
-    TEXT = rgb(0xFF5454); TEXT_DIM = rgb(0xEE6B6B); TEXT_FAINT = rgb(0xCC6A6A);
-    LINE = rgb(0x3D1A1A); BORDER = rgb(0xC43C3C); SHADOW = rgb(0x3D1212);
-    OK = rgb(0x5CCBA0); BLUE = rgb(0xFF7A5C); WARN = rgb(0xFFB454); ERR = rgb(0xFF3B3B);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0x0B0B0D);
+    // 黑色 — EVA 初号机配色：深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄文字（#F4A81B）
+    BG = rgb(0x07050D); BG_TOP = BG; BG_BOT = BG;
+    SURFACE = rgb(0x0F0B19); SURFACE2 = rgb(0x171026); SURFACE3 = rgb(0x221736);
+    ACCENT = rgb(0xB6FF3A); ACCENT_SOFT = rgb(0x14260C);
+    TEXT = rgb(0xF4A81B); TEXT_DIM = rgb(0xDB9A1B); TEXT_FAINT = rgb(0xB57E17);
+    LINE = rgb(0x2B1B48); BORDER = rgb(0x7B3FD8); SHADOW = rgb(0x150B26);
+    OK = rgb(0xB6FF3A); BLUE = rgb(0x9C7CFF); WARN = rgb(0xFF9F1C); ERR = rgb(0xFF5A1F);
+    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0x07050D);
   }
 }
 
@@ -95,7 +97,11 @@ inline int nextTheme() {
 }
 
 inline const char* currentName() { return NAMES[current]; }
-inline const char* currentLabel() { return LABELS[current]; }
+inline const char* currentLabel() {
+  static const char* const zh[3] = {"粉色", "蓝色", "黑色"};
+  static const char* const en[3] = {"Pink", "Blue", "Black"};
+  return isEn() ? en[current] : zh[current];
+}
 }  // namespace theme
 
 inline Color withAlpha(Color c, int a) {
@@ -198,6 +204,12 @@ inline std::string fmtSpeed(double bps) {
 inline std::string fmtUptime(uint64_t sec) {
   uint64_t d = sec / 86400, h = (sec % 86400) / 3600, m = (sec % 3600) / 60;
   char buf[64];
+  if (isEn()) {
+    if (d > 0) std::snprintf(buf, sizeof(buf), "%llud %lluh", (unsigned long long)d, (unsigned long long)h);
+    else if (h > 0) std::snprintf(buf, sizeof(buf), "%lluh %llum", (unsigned long long)h, (unsigned long long)m);
+    else std::snprintf(buf, sizeof(buf), "%llum", (unsigned long long)m);
+    return std::string(buf);
+  }
   if (d > 0) std::snprintf(buf, sizeof(buf), "%llu 天 %llu 小时", (unsigned long long)d, (unsigned long long)h);
   else if (h > 0) std::snprintf(buf, sizeof(buf), "%llu 小时 %llu 分", (unsigned long long)h, (unsigned long long)m);
   else std::snprintf(buf, sizeof(buf), "%llu 分钟", (unsigned long long)m);
@@ -231,6 +243,28 @@ inline DateTime localNow() {
 inline const char* weekdayCN(int wday) {
   static const char* names[] = {"星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"};
   return names[(wday % 7 + 7) % 7];
+}
+
+inline const char* weekdayShortEn(int wday) {
+  static const char* names[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  return names[(wday % 7 + 7) % 7];
+}
+
+inline const char* monthShortEn(int month) {
+  static const char* names[] = {"", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  int m = month < 1 ? 1 : (month > 12 ? 12 : month);
+  return names[m];
+}
+
+inline std::string dateText(const DateTime& dt) {
+  char buf[96];
+  if (isEn()) {
+    std::snprintf(buf, sizeof(buf), "%s, %s %d", weekdayShortEn(dt.wday), monthShortEn(dt.month), dt.day);
+  } else {
+    std::snprintf(buf, sizeof(buf), "%d月%d日 %s", dt.month, dt.day, weekdayCN(dt.wday));
+  }
+  return std::string(buf);
 }
 
 }  // namespace bd

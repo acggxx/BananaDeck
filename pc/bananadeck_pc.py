@@ -57,6 +57,38 @@ except Exception:
 IS_WIN = os.name == "nt"
 
 
+# --------------------------------------------------------------------------- UI language
+
+def _detect_lang() -> str:
+    """Follow the system default UI language (Chinese / English).
+
+    BANANADECK_LANG=zh|en overrides the auto-detection."""
+    v = (os.environ.get("BANANADECK_LANG") or "").strip().lower()
+    if v.startswith("en"):
+        return "en"
+    if v.startswith("zh"):
+        return "zh"
+    if IS_WIN:
+        try:
+            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+            return "zh" if lang_id == 0x04 else "en"
+        except Exception:
+            pass
+    lang = (os.environ.get("LC_ALL") or os.environ.get("LANG") or "").lower()
+    if lang.startswith("zh") or not lang:
+        return "zh"
+    if lang.startswith("en"):
+        return "en"
+    return "en"
+
+
+UI_LANG = _detect_lang()
+
+
+def T(zh: str, en: str) -> str:
+    return en if UI_LANG == "en" else zh
+
+
 def log(msg: str) -> None:
     print("[%s] %s" % (datetime.now().strftime("%H:%M:%S"), msg), flush=True)
 
@@ -182,7 +214,7 @@ class CpuTempReader:
             self._temp_type = SensorType.Temperature
             self.source = "LibreHardwareMonitor"
         except Exception as e:
-            log("CPU 温度读取不可用: %s" % e)
+            log(T("CPU 温度读取不可用: %s", "CPU temperature reader unavailable: %s") % e)
             self._computer = None
 
     @staticmethod
@@ -237,7 +269,7 @@ class Telemetry:
         self.gpu = NvidiaSmi()
         self.cpu_temp_reader = CpuTempReader()
         if self.cpu_temp_reader.source:
-            log("CPU 温度源: %s" % self.cpu_temp_reader.source)
+            log(T("CPU 温度源: %s", "CPU temperature source: %s") % self.cpu_temp_reader.source)
         self._net_last = None
         self._net_ts = 0.0
         self._cores_prev = None
@@ -460,14 +492,15 @@ class NotificationHub:
             w = WeChatWindowWatcher(self)
             if not w.available():
                 self.wx_status = "deps missing"
-                log("微信监听不可用：缺少 Pillow 或 winrt OCR 组件（pip install -r requirements.txt）")
+                log(T("微信监听不可用：缺少 Pillow 或 winrt OCR 组件（pip install -r requirements.txt）",
+                      "WeChat watcher unavailable: Pillow or winrt OCR components missing (pip install -r requirements.txt)"))
                 return
             w.start()
             self._wx_watch = w
             self.wx_status = "on"
         except Exception as exc:
             self.wx_status = "error: %s" % exc
-            log("微信监听启动失败：%s" % exc)
+            log(T("微信监听启动失败：%s", "WeChat watcher failed to start: %s") % exc)
 
     def stop(self) -> None:
         self._stop.set()
@@ -498,8 +531,10 @@ class NotificationHub:
     def _demo_loop(self) -> None:
         script = [
             ("wechat", "老婆", "下班顺路带瓶牛奶，家里没了 🥛"),
+            ("discord", "Rust 开黑群", "Alex：今晚 10 点 Rust wipe，上号吗？"),
             ("qq", "开黑小队(4)", "阿杰：今晚 9 点来不来？就差你一个了"),
             ("wechat", "文件传输助手", "[文件] 发票-12月.pdf"),
+            ("discord", "Dev 频道", "Mina：PR #531 我看过了，LGTM 👍"),
             ("qq", "李工", "那个镜像包我传到 NAS 了，地址发你"),
             ("wechat", "老妈", "周末回来吃饭吗？做你爱吃的红烧肉"),
         ]
@@ -521,7 +556,8 @@ class NotificationHub:
             asyncio.run(self._win_async())
         except Exception as exc:
             self.status = "error: %s" % exc
-            log("通知监听不可用：%s（可改用 --demo 或仅使用性能面板）" % exc)
+            log(T("通知监听不可用：%s（可改用 --demo 或仅使用性能面板）",
+                  "Notification listener unavailable: %s (use --demo or the telemetry panel only)") % exc)
 
     async def _win_async(self) -> None:
         try:
@@ -535,7 +571,7 @@ class NotificationHub:
                 from winsdk.windows.ui.notifications import NotificationKinds
             except Exception as exc:
                 self.status = "winrt missing"
-                log("未安装 Windows 通知组件（pywinrt）：%s" % exc)
+                log(T("未安装 Windows 通知组件（pywinrt）：%s", "Windows notification components (pywinrt) are missing: %s") % exc)
                 return
         listener = UserNotificationListener.current
         try:
@@ -549,11 +585,13 @@ class NotificationHub:
                 pass
         if access != UserNotificationListenerAccessStatus.ALLOWED:
             self.status = "denied"
-            log("Windows 通知访问未授权：设置 → 系统 → 通知 → 允许应用访问通知，然后重启本程序")
+            log(T("Windows 通知访问未授权：设置 → 系统 → 通知 → 允许应用访问通知，然后重启本程序",
+                  "Windows notification access denied: Settings > System > Notifications > allow apps to access notifications, then restart this app"))
             return
         self.status = "listening"
         self.enabled = True
-        log("Windows 通知监听已就绪（QQ / 微信消息会同步到掌机）")
+        log(T("Windows 通知监听已就绪（QQ / Discord 消息会同步到掌机）",
+              "Windows notification listener ready (QQ / Discord messages are mirrored to the handheld)"))
         seen: set[int] = set()
         first = True
         while not self._stop.is_set():
@@ -604,6 +642,8 @@ class NotificationHub:
             return "wechat"
         if any(k in s for k in ("qq", "tencent.qq", "腾讯qq")):
             return "qq"
+        if any(k in s for k in ("discord",)):
+            return "discord"
         return ""
 
     def drain(self) -> list[dict[str, Any]]:
@@ -926,7 +966,7 @@ class WeChatWindowWatcher:
         text = body if body else "发来新消息"
         self.hub.push_from_window("wechat", title, text)
         self._last_emit = (title, body, now)
-        log("微信气泡消息 %s: %s — %s" % (title, title, text))
+        log(T("微信气泡消息 %s: %s — %s", "WeChat bubble %s: %s — %s") % (title, title, text))
 
     # ---- open window chat list ----
 
@@ -1006,7 +1046,8 @@ class WeChatWindowWatcher:
     # ---- main loop ----
 
     def _loop(self) -> None:
-        log("微信监听已就绪（微信 4.x 无 Windows 通知：改为识别微信新消息气泡与窗口聊天列表）")
+        log(T("微信监听已就绪（微信 4.x 无 Windows 通知：改为识别微信新消息气泡与窗口聊天列表）",
+              "WeChat watcher ready (WeChat 4.x raises no Windows toast: watching bubbles & chat list instead)"))
         active: dict[int, dict] = {}
         last_thumb = None
         init_needed = True
@@ -1035,7 +1076,7 @@ class WeChatWindowWatcher:
                 try:
                     self._handle_bubble(hwnd, rect)
                 except Exception as exc:
-                    log("微信气泡识别失败：%s" % exc)
+                    log(T("微信气泡识别失败：%s", "WeChat bubble recognition failed: %s") % exc)
             # ---- open-window chat list ----
             if now >= next_list:
                 next_list = now + 0.7
@@ -1043,14 +1084,15 @@ class WeChatWindowWatcher:
                     win = self._find_main()
                     if win is None:
                         if was_visible is True:
-                            log("微信窗口已最小化/关闭：暂停读取聊天列表（保持微信窗口打开可稳定同步，最小化时仅依赖新消息气泡）")
+                            log(T("微信窗口已最小化/关闭：暂停读取聊天列表（保持微信窗口打开可稳定同步，最小化时仅依赖新消息气泡）",
+                                "WeChat window minimised/closed: chat-list reading paused (keep the window open for stable sync; bubbles only when minimised)"))
                         was_visible = False
                         init_needed = True
                         last_thumb = None
                         cand = None; cand_hits = 0
                     else:
                         if was_visible is False:
-                            log("微信窗口已显示：恢复读取聊天列表")
+                            log(T("微信窗口已显示：恢复读取聊天列表", "WeChat window visible: resumed chat-list reading"))
                         was_visible = True
                         hwnd, w, h = win
                         im = self._capture(hwnd, w, h)
@@ -1106,14 +1148,14 @@ class WeChatWindowWatcher:
                                                             text = b if b else "有新消息"
                                                             self.hub.push_from_window("wechat", n, text)
                                                             recent.append((tnow, n, b))
-                                                            log("微信列表消息 %s: %s — %s" % (n, n, text))
+                                                            log(T("微信列表消息 %s: %s — %s", "WeChat list %s: %s — %s") % (n, n, text))
                                                         known.append((n, b))
                                                         known = known[-40:]
                                                         cand = None; cand_hits = 0
                 except Exception as exc:
-                    log("微信列表识别失败：%s" % exc)
+                    log(T("微信列表识别失败：%s", "WeChat chat-list recognition failed: %s") % exc)
             self._stop.wait(0.15)
-        log("微信监听已停止")
+        log(T("微信监听已停止", "WeChat watcher stopped"))
 
 
 # --------------------------------------------------------------------------- network
@@ -1164,7 +1206,7 @@ class Agent:
         self.stop = threading.Event()
         self.clients: list[socket.socket] = []
         self.clients_lock = threading.Lock()
-        self.unread = {"qq": 0, "wechat": 0}
+        self.unread = {"qq": 0, "wechat": 0, "discord": 0}
         self.last_notify: list[dict[str, Any]] = []
         self.started = time.time()
         self.state: dict[str, Any] = {}
@@ -1192,7 +1234,7 @@ class Agent:
                                          "ts": n["ts"]})
                 self.last_notify = self.last_notify[-8:]
                 self.send_all(n)
-                log("通知 %s: %s — %s" % (n.get("app"), n.get("title"), n.get("body")))
+                log(T("通知 %s: %s — %s", "Notify %s: %s — %s") % (n.get("app"), n.get("title"), n.get("body")))
             self.stop.wait(0.1)
 
     def send_all(self, obj: dict[str, Any]) -> None:
@@ -1227,7 +1269,7 @@ class Agent:
         try:
             sock.bind(("", self.disco_port))
         except Exception as exc:
-            log("UDP 发现端口 %d 绑定失败：%s" % (self.disco_port, exc))
+            log(T("UDP 发现端口 %d 绑定失败：%s", "Failed to bind UDP discovery port %d: %s") % (self.disco_port, exc))
             return
         sock.settimeout(0.5)
         last = 0.0
@@ -1281,7 +1323,7 @@ class Agent:
         srv.bind(("0.0.0.0", self.tcp_port))
         srv.listen(4)
         srv.settimeout(1.0)
-        log("TCP %d 等待掌机连接" % self.tcp_port)
+        log(T("TCP %d 等待掌机连接", "TCP %d waiting for the handheld") % self.tcp_port)
         while not self.stop.is_set():
             try:
                 c, addr = srv.accept()
@@ -1307,14 +1349,14 @@ class Agent:
             if self.token and str(hello.get("token") or "") != self.token:
                 c.sendall((json.dumps({"t": "denied", "why": "token"}, ensure_ascii=False) + "\n").encode())
                 c.close()
-                log("拒绝 %s：配对码不对" % addr[0])
+                log(T("拒绝 %s：配对码不对", "Rejected %s: wrong pairing code") % addr[0])
                 return
             c.sendall((json.dumps({"t": "welcome", "proto": PROTO, "name": self.name,
                                    "ver": VERSION}, ensure_ascii=False) + "\n").encode())
             c.settimeout(None)
             with self.clients_lock:
                 self.clients.append(c)
-            log("掌机已连接：%s（%s）" % (addr[0], hello.get("device") or "unknown"))
+            log(T("掌机已连接：%s（%s）", "Handheld connected: %s (%s)") % (addr[0], hello.get("device") or "unknown"))
             if self.state:
                 c.sendall((json.dumps(self.state, ensure_ascii=False) + "\n").encode())
             # Read handheld messages on this thread (hello reader is buffered,
@@ -1336,7 +1378,7 @@ class Agent:
                         if msg.get("app") in self.unread:
                             self.unread[msg["app"]] = 0
                         else:
-                            self.unread = {"qq": 0, "wechat": 0}
+                            self.unread = {"qq": 0, "wechat": 0, "discord": 0}
                         self.last_notify = []
                         self.state["notifies"] = []
                         self.state["apps"] = dict(self.unread)
@@ -1353,7 +1395,7 @@ class Agent:
                 c.close()
             except Exception:
                 pass
-            log("掌机断开：%s" % addr[0])
+            log(T("掌机断开：%s", "Handheld disconnected: %s") % addr[0])
 
     def run(self) -> None:
         self.telemetry.sample()  # prime CPU / network counters
@@ -1366,10 +1408,11 @@ class Agent:
         print("  BananaDeck PC agent %s" % VERSION)
         print("  PC      : %s (%s %s)" % (self.name, platform.system(), platform.release()))
         print("  Address : %s  TCP %d  /  UDP discovery %d" % (ip, self.tcp_port, self.disco_port))
-        print("  Mode    : %s" % ("demo" if self.args.demo else "live"))
-        print("  Notify  : %s" % ("demo messages" if self.args.demo else "Windows toast (QQ) + WeChat bubble"))
+        print("  Mode    : %s" % (T("演示", "demo") if self.args.demo else T("实时", "live")))
+        print("  Notify  : %s" % (T("演示消息", "demo messages") if self.args.demo else
+                                 T("Windows 通知 (QQ / Discord) + 微信气泡", "Windows toast (QQ / Discord) + WeChat bubble")))
         if self.token:
-            print("  Pair    : %s" % self.token)
+            print("  %s: %s" % (T("配对码  ", "Pair    "), self.token))
         print("  Stop    : Ctrl+C")
         print("")
         try:
@@ -1383,14 +1426,14 @@ class Agent:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="BananaDeck PC agent")
-    ap.add_argument("--demo", action="store_true", help="fake telemetry and fake QQ/WeChat messages")
+    ap = argparse.ArgumentParser(description=T("BananaDeck 电脑端代理", "BananaDeck PC agent"))
+    ap.add_argument("--demo", action="store_true", help=T("使用模拟数据与模拟 QQ/微信/Discord 消息", "fake telemetry and fake QQ/WeChat/Discord messages"))
     ap.add_argument("--port", type=int, default=DEFAULT_TCP_PORT)
     ap.add_argument("--disco-port", type=int, default=DEFAULT_DISCO_PORT)
-    ap.add_argument("--interval", type=float, default=1.0, help="seconds between state packets")
-    ap.add_argument("--token", default="", help="optional pairing code the handheld must enter")
-    ap.add_argument("--all", action="store_true", help="mirror notifications from every app, not only QQ/WeChat")
-    ap.add_argument("--once", action="store_true", help="print one telemetry sample as JSON and exit")
+    ap.add_argument("--interval", type=float, default=1.0, help=T("状态包间隔秒数", "seconds between state packets"))
+    ap.add_argument("--token", default="", help=T("可选配对码，掌机需填写相同内容", "optional pairing code the handheld must enter"))
+    ap.add_argument("--all", action="store_true", help=T("镜像所有应用的通知（默认仅 QQ / 微信 / Discord）", "mirror notifications from every app, not only QQ/WeChat/Discord"))
+    ap.add_argument("--once", action="store_true", help=T("输出一次遥测 JSON 后退出", "print one telemetry sample as JSON and exit"))
     ap.add_argument("--version", action="version", version="%(prog)s " + VERSION)
     args = ap.parse_args()
     if args.once:

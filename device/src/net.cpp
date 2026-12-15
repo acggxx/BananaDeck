@@ -114,6 +114,7 @@ void applyState(const JVal& j, State& st, bool& gotNewNotify) {
   if (const JVal* apps = j.get("apps"); apps && apps->type == JVal::OBJ) {
     st.unread_qq = int(numOr(*apps, "qq", st.unread_qq));
     st.unread_wechat = int(numOr(*apps, "wechat", st.unread_wechat));
+    st.unread_discord = int(numOr(*apps, "discord", st.unread_discord));
   }
   if (const JVal* arr = j.get("notifies"); arr && arr->type == JVal::ARR) {
     std::vector<Notify> list;
@@ -152,6 +153,7 @@ void applyNotify(const JVal& j, State& st) {
   st.last_notify_id = n.id;
   if (n.app == "qq") st.unread_qq++;
   else if (n.app == "wechat") st.unread_wechat++;
+  else if (n.app == "discord") st.unread_discord++;
 }
 
 std::string ipOfSockaddr(const struct sockaddr_in& a) {
@@ -470,7 +472,7 @@ struct NetClient::Impl {
           State& st = shared.state;
           st.connected = false;
           st.notifies.clear();
-          st.unread_qq = st.unread_wechat = 0;
+          st.unread_qq = st.unread_wechat = st.unread_discord = 0;
           nextConnect = now + 1.0;
         }
       }
