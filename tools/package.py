@@ -53,6 +53,7 @@ README_FIRST = """BananaDeck {ver} —— BananaOS 双屏电脑副驾（aarch64 
   X            重新搜索电脑
   START / MODE 退出
   SELECT       切换主题（粉色 -> 蓝色 -> 黑色，自动保存到 theme.txt）
+  音量键 +/-   运行期间调节双屏亮度（步进 5%，按住连调，自动保存到 /data/banana/backlight）
   触摸下屏底部“概览 / 连接”页签切页，“主题”按钮切换主题
 
 电脑端（Windows）
@@ -118,7 +119,8 @@ README_ROOT = """BananaDeck {ver} —— 直接放根目录版
     深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄 #F4A81B 文字）。
     按 SELECT 或触摸下屏底部主题按钮循环切换，自动保存到 /data/BananaDeck/theme.txt。
   * 按键：A/L1/R1 切换下屏页面，B 返回/退出，Y 清消息，X 重新搜索电脑，
-    SELECT 切主题，START/MODE 退出；下屏底部页签和主题按钮都可触摸。
+    SELECT 切主题，START/MODE 退出；音量键 +/- 调节双屏亮度（运行期间独占，
+    下屏短暂显示亮度条，退出后恢复系统音量键）；下屏底部页签和主题按钮都可触摸。
   * 界面：直角像素网格风（40px 页边距、2px 描边、4px 硬阴影、0 圆角），字体整体放大
     （最小 20px、正文 22–24px、标题 30–38px）；中英文界面随系统语言自动切换。
 

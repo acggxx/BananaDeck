@@ -23,6 +23,10 @@ class App {
 
   void invalidateBackground() { bgCache_.clear(); }
 
+  // Brief on-screen brightness indicator (shown while adjusting with the
+  // volume keys; level is 0..1000).
+  void showBrightness(int level, double now);
+
   int page = 0;  // 0 = overview, 1 = connection / settings
   double flashUntil = 0.0;
   int lastSeenNotify = -1;
@@ -44,7 +48,10 @@ class App {
   void drawFooter(Canvas& c, const State& st);
   void drawRadar(Canvas& c, int cx, int cy, double now, Color accent);
   void paintBackground(Canvas& c);
+  void drawBrightnessOsd(Canvas& c, double now);
   double now_;
+  double brightUntil_ = 0.0;
+  int brightLevel_ = 0;
   std::vector<uint32_t> bgCache_;
 };
 

@@ -8,6 +8,7 @@ enum Btn {
   PAD_L1, PAD_R1, PAD_L2, PAD_R2,
   PAD_START, PAD_SELECT,
   PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT,
+  PAD_VOLUP, PAD_VOLDOWN,  // gpio-keys-volume: brightness while BananaDeck runs
   PAD_QUIT, PAD_COUNT
 };
 

@@ -972,6 +972,42 @@ void App::paintBackground(Canvas& c) {
   c.clear(theme::BG);
 }
 
+void App::showBrightness(int level, double now) {
+  brightLevel_ = std::clamp(level, 0, 1000);
+  brightUntil_ = now + 1.4;
+}
+
+void App::drawBrightnessOsd(Canvas& c, double now) {
+  if (now >= brightUntil_) return;
+  const int w = 392, h = 92, x = (1024 - w) / 2, y = BY + 338;
+  hardBox(c, x, y, w, h, theme::SURFACE, theme::BORDER, true, 4);
+  c.fillRect(x + 2, y + 2, w - 4, 5, theme::ACCENT);
+
+  std::string label = T("亮度", "Brightness");
+  int lf = faceFor(label);
+  int lsz = isEn() ? 24 : 26;
+  int lh = c.fontLineHeight(lf, lsz);
+  c.text(lf, lsz, x + 20, y + (h - lh) / 2 + 2, theme::TEXT, label);
+  int lw = c.textWidth(lf, lsz, label);
+
+  std::string pct = std::to_string((brightLevel_ + 5) / 10) + "%";
+  int psz = 26;
+  int pw = c.textWidth(FONT_LATIN, psz, pct);
+  int bx = x + 20 + lw + 14;
+  int bw = std::max(60, x + w - 20 - pw - 14 - bx);
+  int bh = 16, by = y + (h + 5 - bh) / 2;
+  c.fillRect(bx, by, bw, bh, theme::SURFACE3);
+  int fillW = int(std::lround(double(bw) * double(std::max(0, brightLevel_)) / 1000.0));
+  if (fillW > 0) c.fillRect(bx, by, fillW, bh, theme::ACCENT);
+  c.fillRect(bx, by, bw, 2, theme::BORDER);
+  c.fillRect(bx, by + bh - 2, bw, 2, theme::BORDER);
+  c.fillRect(bx, by, 2, bh, theme::BORDER);
+  c.fillRect(bx + bw - 2, by, 2, bh, theme::BORDER);
+
+  int plh = c.fontLineHeight(FONT_LATIN, psz);
+  c.text(FONT_LATIN, psz, x + w - 20 - pw, y + (h - plh) / 2 + 2, theme::TEXT, pct);
+}
+
 void App::draw(Canvas& c, const State& st, const DateTime& dt, double now, double epochNow) {
   if (bgCache_.size() != c.pixels().size()) {
     paintBackground(c);
@@ -981,6 +1017,7 @@ void App::draw(Canvas& c, const State& st, const DateTime& dt, double now, doubl
   }
   drawTop(c, st, dt, now, epochNow);
   drawBottom(c, st, now, epochNow);
+  drawBrightnessOsd(c, now);
 }
 
 }  // namespace bd

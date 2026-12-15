@@ -13,6 +13,7 @@
 #include <string>
 
 #include "app.h"
+#include "brightness.h"
 #include "canvas.h"
 #include "drm.h"
 #include "input.h"
@@ -245,6 +246,9 @@ int main(int argc, char** argv) {
   double lastDump = -1e9;
   double lastBattPoll = -1e9;
   int page = 0;
+  // Brightness (0..1000): the volume keys adjust it while BananaDeck runs.
+  int brightness = readBrightness();
+  double brightRepeatUp = 0.0, brightRepeatDown = 0.0;
   while (running) {
     Input in;
     if (!probe) input.poll(in);
@@ -296,6 +300,32 @@ int main(int argc, char** argv) {
     }
 
     double now = nowSeconds();
+    // Volume keys -> brightness (hold to repeat).
+    {
+      auto nudge = [&](int delta) {
+        int next = std::clamp(brightness + delta, 30, 1000);
+        if (next == brightness) return;
+        brightness = next;
+        writeBrightness(brightness);
+        app.showBrightness(brightness, now);
+        logf("brightness: %d/1000 (volume keys)", brightness);
+      };
+      const int step = 50;
+      if (in.pressed[PAD_VOLUP]) {
+        nudge(step);
+        brightRepeatUp = now + 0.45;
+      } else if (in.down[PAD_VOLUP] && now >= brightRepeatUp) {
+        nudge(step);
+        brightRepeatUp = now + 0.12;
+      }
+      if (in.pressed[PAD_VOLDOWN]) {
+        nudge(-step);
+        brightRepeatDown = now + 0.45;
+      } else if (in.down[PAD_VOLDOWN] && now >= brightRepeatDown) {
+        nudge(-step);
+        brightRepeatDown = now + 0.12;
+      }
+    }
     if (now - lastBattPoll >= 1.0) {
       lastBattPoll = now;
       BatteryInfo b = readBattery();

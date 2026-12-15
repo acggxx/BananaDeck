@@ -119,11 +119,14 @@ The PC agent accepts the matching options: `--token CODE`, `--port 47821`, `--di
 | `Y` | Clear top-screen messages and tell the PC agent to clear its queue |
 | `X` | Search for the PC again immediately (re-broadcast `who`) |
 | `SELECT` | Cycle themes (Pink → Blue → Black, applied immediately and saved) |
+| Volume keys `+` / `−` | Adjust both screens' brightness while BananaDeck runs (5% steps, hold to repeat, saved; system volume keys return on exit) |
 | `START` / `MODE` | Exit the app |
 | Touch the bottom "Overview / Connection" tab | Switch page |
 | Touch the bottom "Theme · Pink / Blue / Black" button | Switch theme (same as `SELECT`) |
 
 > Key codes follow BananaOS's `retrogame_joypad` mapping: physical A is `BTN_EAST (305)`, physical B is `BTN_SOUTH (304)`.
+>
+> The volume keys come from `gpio-keys-volume`: BananaDeck grabs that device exclusively while running, shows a brief brightness bar on the lower screen, and writes both `/sys/class/backlight/backlight{0,1}` and BananaOS's `/data/banana/backlight`. On exit (even a crash) the grab is released automatically and the volume keys control volume again.
 
 ---
 

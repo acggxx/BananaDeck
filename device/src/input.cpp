@@ -21,6 +21,7 @@ namespace {
 struct Src {
   int fd = -1;
   bool isTouch = false;
+  bool isVolume = false;
   std::string name;
   int minX = 0, maxX = 1023, minY = 0, maxY = 767;
   int absX = ABS_X, absY = ABS_Y;
@@ -98,19 +99,32 @@ bool InputDevice::init() {
     unsigned long absbits[(ABS_MAX + 1 + 63) / 64] = {0};
     bool hasAbs = ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(absbits)), absbits) >= 0;
     auto hasAxis = [&](int code) { return hasAbs && ((absbits[code / 64] >> (code % 64)) & 1UL); };
+    bool isVolume = hasKey(KEY_VOLUMEUP) && hasKey(KEY_VOLUMEDOWN);
     bool isTouch = hasAxis(ABS_MT_POSITION_X) && hasAxis(ABS_MT_POSITION_Y);
-    if (!isTouch && hasAxis(ABS_X) && hasAxis(ABS_Y) && hasKey(BTN_TOUCH)) isTouch = true;
-    bool isPad = hasKey(BTN_SOUTH) || hasKey(BTN_DPAD_UP) || hasKey(BTN_TL) || hasKey(BTN_MODE);
+    if (!isVolume && !isTouch && hasAxis(ABS_X) && hasAxis(ABS_Y) && hasKey(BTN_TOUCH)) isTouch = true;
+    bool isPad = !isVolume && !isTouch && (hasKey(BTN_SOUTH) || hasKey(BTN_DPAD_UP) || hasKey(BTN_TL) || hasKey(BTN_MODE));
     std::string lname(name);
     for (auto& ch : lname) ch = char(std::tolower((unsigned char)ch));
     if (lname.find("keyboard") != std::string::npos && !isTouch) isPad = false;
-    if (!isPad && !isTouch) {
+    if (isVolume && lname.find("volume") == std::string::npos) isVolume = false;
+    if (!isPad && !isTouch && !isVolume) {
       close(fd);
       continue;
+    }
+    if (isVolume) {
+      // Take the volume keys exclusively while BananaDeck runs so bananad
+      // doesn't change the system volume too; closing the fd restores them.
+      if (ioctl(fd, EVIOCGRAB, 1) < 0) {
+        std::fprintf(stderr, "[bananadeck] input volume: %s busy (%s), brightness keys disabled\n",
+                     name, std::strerror(errno));
+        close(fd);
+        continue;
+      }
     }
     Src s;
     s.fd = fd;
     s.isTouch = isTouch;
+    s.isVolume = isVolume;
     s.name = name;
     if (isTouch) {
       s.absX = hasAxis(ABS_MT_POSITION_X) ? ABS_MT_POSITION_X : ABS_X;
@@ -129,6 +143,9 @@ bool InputDevice::init() {
     if (s.isTouch)
       std::fprintf(stderr, "[bananadeck] input touch: %s (x %d..%d y %d..%d)\n", s.name.c_str(),
                    s.minX, s.maxX, s.minY, s.maxY);
+    else if (s.isVolume)
+      std::fprintf(stderr, "[bananadeck] input volume: %s (grabbed as brightness keys)\n",
+                   s.name.c_str());
     else
       std::fprintf(stderr, "[bananadeck] input pad: %s\n", s.name.c_str());
   }
@@ -187,6 +204,13 @@ void InputDevice::poll(Input& in) {
               im.tapY = fy;
             }
           }
+        }
+      } else if (s.isVolume) {
+        if (ev.type == EV_KEY) {
+          int b = -1;
+          if (ev.code == KEY_VOLUMEUP) b = PAD_VOLUP;
+          else if (ev.code == KEY_VOLUMEDOWN) b = PAD_VOLDOWN;
+          if (b >= 0) im.emit(b, ev.value != 0);
         }
       } else {
         if (ev.type == EV_KEY) {
