@@ -4,7 +4,7 @@
 
 **Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / WeChat notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
-The UI follows BananaOS's dark rounded style and ships with three built-in themes: **Pink (default) / Blue / Black**, sampled from the three RG DS Plus body colors (Coral Pink / Metallic Blue / Matte Black). Switch anytime on the handheld (`SELECT` or the "Theme" pill at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it blends right in with the system menu.
+The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content width, 2px outlines, 4px hard shadows, square corners (0 radius), cards / buttons / tabs all aligned to the same straight grid, and larger type (16px minimum, 18–20px body). It ships with three built-in themes: **Pink (default) / Blue / Black**, sampled from the three RG DS Plus body colors (Coral Pink / Metallic Blue / Matte Black). Switch anytime on the handheld (`SELECT` or the "Theme" button at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it blends right in with the system menu.
 
 ![BananaDeck top and bottom screens](docs/screenshots/preview.png)
 
@@ -14,7 +14,7 @@ The UI follows BananaOS's dark rounded style and ships with three built-in theme
 
 **Three themes**
 
-| Pink (default · Coral Pink: light pink background, from the Coral Pink body) | Blue (Metallic Blue, from the Metallic Blue body) | Black (Matte Black monochrome + silver-gray) |
+| Pink (default · Coral Pink: light pink background, from the Coral Pink body) | Blue (Metallic Blue, from the Metallic Blue body) | Black (pure black background + **red text** / red outlines) |
 | --- | --- | --- |
 | ![Pink theme](docs/screenshots/theme-pink.png) | ![Blue theme](docs/screenshots/theme-blue.png) | ![Black theme](docs/screenshots/theme-black.png) |
 
@@ -27,14 +27,14 @@ The UI follows BananaOS's dark rounded style and ships with three built-in theme
 - Big pixel clock `HH:MM` with seconds and `Month Day, Weekday` — completely local, so it keeps running even when the PC is disconnected
 - QQ / WeChat notification cards: app-colored circle badge (QQ blue, WeChat green), title, body truncated to 2 lines, relative time; when a new message arrives the card border flashes and a badge shows unread counts (`QQ n · WeChat m`)
 - Shows up to 3 of the latest messages; press `Y` to clear them all (and tell the PC agent to clear its queue too)
-- Top-right connection pill: `Connected · hostname` / `Pairing code required` / `Searching for PC…`; next to it is the **handheld battery pill** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
+- Top-right connection tag: `Connected · hostname` / `Pairing code required` / `Searching for PC…`; next to it is the **handheld battery tag** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
 
 **Bottom screen (1024×768)**
 
 - **Overview page**: three ring-gauge cards for CPU / memory / GPU (CPU temperature & frequency, memory available & total, GPU temperature & VRAM usage), a network card (download / upload rates + 60-second dual-color sparkline), and a system card (foreground window, uptime, OS version, **handheld battery** read directly from `/sys/class/power_supply`)
 - **Connection page**: when disconnected, a radar search animation + list of discovered PCs + three-step setup guide; when connected, PC info and notes on "auto discovery / notification mirroring / local direct link"
-- Bottom "Overview / Connection" tabs and the "Theme" pill button are touch-enabled; `SELECT` cycles themes (Pink → Blue → Black) and saves to `/data/BananaDeck/theme.txt`, persisted across restarts
-- Three themes sampled from the RG DS Plus body colors: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#5B74E8`), **Black** (Matte Black: pure black monochrome + silver-gray `#E4E4EA`); QQ blue / WeChat green accents keep their brand colors
+- Bottom "Overview / Connection" rectangular tabs and the "Theme" button are touch-enabled; `SELECT` cycles themes (Pink → Blue → Black) and saves to `/data/BananaDeck/theme.txt`, persisted across restarts
+- Three themes sampled from the RG DS Plus body colors: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#6E86FF`), **Black** (pure black `#050506` + red text `#FF5454` / red outlines `#C43C3C`); QQ blue / WeChat green app badges keep their brand colors
 
 **PC side (Windows 10 / 11)**
 
@@ -50,9 +50,9 @@ The UI follows BananaOS's dark rounded style and ships with three built-in theme
 - Pure C++17 native app, statically linked (musl), cross-compiled with Zig, a single ~9.4 MB binary with no SDL / GTK / Python dependency
 - Drives `DSI-2` (top screen) and `DSI-1` (bottom screen) directly through DRM/KMS dumb buffers; a 1024×1536 software RGBA canvas is composed once and then split per screen
 - **RG DS auto-adaptation**: the same binary supports both the RG DS Plus (two 1024×768 panels) and the RG DS (two 640×480 4-inch IPS panels). At startup it reads the real resolution of both DSI panels from KMS; the logical layout is still drawn at 1024×768, and if a panel is not 1024×768 the frame is area-averaged down to the actual panel resolution (640×480 is exactly 5/8). Touch input is normalized from the raw coordinate range back to 1024×768 logical coordinates, and buttons, touch, theme switching and the PC protocol are identical — no separate build needed
-- Draws TrueType text itself (stb_truetype, per-codepoint fallback between Latin and CJK fonts); rounded cards, ring gauges and SVG-style icons are all rendered procedurally
+- Draws TrueType text itself (stb_truetype, per-codepoint fallback between Latin and CJK fonts); square cards (2px outline + 4px hard shadow), ring gauges and pixel-style icons are all rendered procedurally; CJK wrapping applies basic kinsoku (no leading punctuation)
 - Three color themes switchable at runtime, with the background cache rebuilt immediately
-- Background cache + scanline rounded-rect rasterization; measured ~65 ms/frame, a steady ~12 fps
+- Flat background cache + scanline rasterization; measured ~65 ms/frame, a steady ~12 fps
 
 ---
 
@@ -118,7 +118,7 @@ The PC agent accepts the matching options: `--token CODE`, `--port 47821`, `--di
 | `SELECT` | Cycle themes (Pink → Blue → Black, applied immediately and saved) |
 | `START` / `MODE` | Exit the app |
 | Touch the bottom "Overview / Connection" tab | Switch page |
-| Touch the bottom "Theme · Pink / Blue / Black" pill | Switch theme (same as `SELECT`) |
+| Touch the bottom "Theme · Pink / Blue / Black" button | Switch theme (same as `SELECT`) |
 
 > Key codes follow BananaOS's `retrogame_joypad` mapping: physical A is `BTN_EAST (305)`, physical B is `BTN_SOUTH (304)`.
 
@@ -233,7 +233,7 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **GPU is empty**: only NVIDIA is supported (`nvidia-smi` in PATH); with integrated graphics / AMD cards the GPU card shows `--`, and everything else still works.
 - **CPU temperature shows `--°C`**: psutil on Windows has no temperature API, so the PC agent reads CPU package sensors through the bundled LibreHardwareMonitorLib, which needs the PawnIO driver on the PC (run `winget install namazso.PawnIO` in an elevated terminal, then reopen the PC agent; on some machines the exe also needs to run as administrator). Without the driver only CPU temperature stays `--°C`; other metrics are unaffected. Linux hosts use psutil directly and need no driver.
 - **No QQ / WeChat messages**: ① QQ requires Windows notification access — allow BananaDeck-PC.exe under Settings → System → Notifications, or rerun `BananaDeck-PC.bat` and accept the prompt; ② WeChat 4.x does not use system notifications, so the PC agent reads WeChat popups / chat list instead — keep WeChat logged in and don't quit; for stable sync keep the main WeChat window open (when minimized it can only rely on popups and may miss messages that don't show a popup); the Pillow and OCR components are bundled in the exe; ③ first verify card rendering with `BananaDeck-PC.exe --demo`.
-- **Changing the theme**: press `SELECT` or touch the "Theme" pill at the bottom of the lower screen to cycle; you can also manually set `/data/BananaDeck/theme.txt` to `pink` / `blue` / `black` and restart the app.
+- **Changing the theme**: press `SELECT` or touch the "Theme" button at the bottom of the lower screen to cycle; you can also manually set `/data/BananaDeck/theme.txt` to `pink` / `blue` / `black` and restart the app.
 - **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.0-aarch64.zip` or `BananaDeck-1.0.0-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
 - **Logs**: handheld `/data/BananaDeck/bananadeck.log`; PC agent prints directly to the terminal.
 

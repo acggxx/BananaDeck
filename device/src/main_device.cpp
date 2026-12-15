@@ -275,7 +275,7 @@ int main(int argc, char** argv) {
       cycleTheme();
     }
     if (in.tap) {
-      // Footer tabs live at local bottom y 676..718; theme pill at x 246..390.
+      // Footer tabs live at local bottom y 676..736; theme button at x 246..390.
       logf("tap %.0f,%.0f", in.tapX, in.tapY);
       if (in.tapY >= 676 && in.tapY <= 736) {
         if (in.tapX >= 40 && in.tapX <= 132) { if (app.page != 0) logf("tap: page -> 0"); app.page = 0; }

@@ -390,46 +390,87 @@ int Canvas::textEllipsis(int face, int size, int x, int y, int maxW, Color c, co
 
 std::vector<std::string> Canvas::wrapText(int face, int size, int maxW, const std::string& s,
                                           int maxLines) {
-  std::vector<std::string> lines;
   auto cps = utf8Decode(s);
-  std::string line;
-  int lineW = 0;
+  auto isNoStart = [](uint32_t cp) {
+    switch (cp) {
+      case 0xFF0C: case 0x3002: case 0x3001: case 0xFF1B: case 0xFF1A:
+      case 0xFF01: case 0xFF1F: case 0x002C: case 0x002E: case 0x003B:
+      case 0x003A: case 0x0021: case 0x003F: case 0xFF09: case 0x3009:
+      case 0x300B: case 0x300D: case 0x300F: case 0x201D: case 0x2019:
+      case 0x2026: case 0x00B7:
+        return true;
+      default:
+        return false;
+    }
+  };
+  auto widthOf = [&](uint32_t cp) { return textWidth(face, size, utf8Encode(cp)); };
+  auto toStr = [](const std::vector<uint32_t>& v) {
+    std::string r;
+    for (uint32_t c : v) r += utf8Encode(c);
+    return r;
+  };
+  std::vector<std::vector<uint32_t>> lines;
+  std::vector<uint32_t> cur;
+  int curW = 0;
+  auto trimLast = [&]() {
+    if (lines.empty()) return;
+    std::vector<uint32_t>& last = lines.back();
+    const int ellW = textWidth(face, size, "…");
+    int w = 0;
+    for (uint32_t c : last) w += widthOf(c);
+    while (!last.empty() && w + ellW > maxW) {
+      w -= widthOf(last.back());
+      last.pop_back();
+    }
+    lines.back() = last;
+  };
+  auto finishTruncated = [&]() {
+    trimLast();
+    std::vector<std::string> out;
+    for (size_t i = 0; i < lines.size(); ++i) {
+      std::string l = toStr(lines[i]);
+      if (i + 1 == lines.size()) l += "…";
+      out.push_back(l);
+    }
+    return out;
+  };
   for (size_t i = 0; i < cps.size(); ++i) {
     uint32_t cp = cps[i];
     if (cp == '\n') {
-      lines.push_back(line);
-      line.clear();
-      lineW = 0;
-      if (int(lines.size()) >= maxLines) return lines;
+      lines.push_back(cur);
+      cur.clear();
+      curW = 0;
+      if (int(lines.size()) >= maxLines) {
+        if (i + 1 < cps.size()) return finishTruncated();
+        break;
+      }
       continue;
     }
-    std::string ch = utf8Encode(cp);
-    int cw = textWidth(face, size, ch);
-    if (lineW + cw > maxW && !line.empty()) {
-      lines.push_back(line);
-      line.clear();
-      lineW = 0;
-      if (int(lines.size()) >= maxLines) {
-        // Trim last line if there is more content.
-        if (i < cps.size()) {
-          std::string& last = lines.back();
-          while (!last.empty() && textWidth(face, size, last + "…") > maxW) {
-            auto lc = utf8Decode(last);
-            lc.pop_back();
-            std::string n;
-            for (uint32_t c2 : lc) n += utf8Encode(c2);
-            last = n;
-          }
-          last += "…";
-        }
-        return lines;
+    int cw = widthOf(cp);
+    if (!cur.empty() && curW + cw > maxW) {
+      if (isNoStart(cp) && cur.size() >= 2) {
+        // Kinsoku: keep closing punctuation with the preceding character.
+        uint32_t moved = cur.back();
+        cur.pop_back();
+        lines.push_back(cur);
+        cur.clear();
+        cur.push_back(moved);
+        curW = widthOf(moved);
+      } else {
+        lines.push_back(cur);
+        cur.clear();
+        curW = 0;
       }
+      if (int(lines.size()) >= maxLines) return finishTruncated();
     }
-    line += ch;
-    lineW += cw;
+    cur.push_back(cp);
+    curW += cw;
   }
-  if (!line.empty() && int(lines.size()) < maxLines) lines.push_back(line);
-  return lines;
+  if (!cur.empty() && int(lines.size()) < maxLines) lines.push_back(cur);
+  std::vector<std::string> out;
+  out.reserve(lines.size());
+  for (const auto& l : lines) out.push_back(toStr(l));
+  return out;
 }
 
 int Canvas::paragraph(int face, int size, int x, int y, int maxW, int lineH, Color c,

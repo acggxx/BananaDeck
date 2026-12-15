@@ -139,6 +139,14 @@ int main(int argc, char** argv) {
   writeBmp(out + "/bottom.bmp", c.pixels().data(), 1024, 768, 768);
   writeBmp(out + "/preview.bmp", c.pixels().data(), 1024, 1536, 0);
 
+  // connection page while connected
+  {
+    App appc = app;
+    appc.page = 1;
+    appc.draw(c, st, dt, now, epochNow);
+    writeBmp(out + "/settings.bmp", c.pixels().data(), 1024, 768, 768);
+  }
+
   // connection page while searching
   {
     State s2;
@@ -150,6 +158,6 @@ int main(int argc, char** argv) {
     writeBmp(out + "/connect.bmp", c.pixels().data(), 1024, 768, 768);
     writeBmp(out + "/top-offline.bmp", c.pixels().data(), 1024, 768, 0);
   }
-  std::printf("wrote %s/top.bmp bottom.bmp preview.bmp connect.bmp top-offline.bmp\n", out.c_str());
+  std::printf("wrote %s/top.bmp bottom.bmp preview.bmp connect.bmp settings.bmp top-offline.bmp\n", out.c_str());
   return 0;
 }

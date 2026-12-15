@@ -1,4 +1,4 @@
-// BananaDeck — software RGBA canvas with rounded shapes and TrueType text.
+// BananaDeck — software RGBA canvas with pixel-grid shapes and TrueType text.
 #pragma once
 
 #include <cstdint>

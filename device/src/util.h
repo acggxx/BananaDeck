@@ -25,20 +25,22 @@ constexpr Color rgb(uint32_t hex, uint8_t a = 255) {
 // shared by every palette; applyTheme() rewrites them in place.
 namespace theme {
 inline Color BG = rgb(0xF3CEC9);
-inline Color BG_TOP = rgb(0xFAE3DF);
-inline Color BG_BOT = rgb(0xEFC4BE);
-inline Color SURFACE = rgb(0xFDF0ED);
-inline Color SURFACE2 = rgb(0xF9DFDA);
-inline Color SURFACE3 = rgb(0xEDC4BE);
+inline Color BG_TOP = rgb(0xF3CEC9);
+inline Color BG_BOT = rgb(0xF3CEC9);
+inline Color SURFACE = rgb(0xFFF7F4);
+inline Color SURFACE2 = rgb(0xF8E3DE);
+inline Color SURFACE3 = rgb(0xEAC7C1);
 inline Color ACCENT = rgb(0xA5413D);
-inline Color ACCENT_SOFT = rgb(0xF5CDC8);
+inline Color ACCENT_SOFT = rgb(0xF1D0CB);
 inline Color TEXT = rgb(0x3A2223);
-inline Color TEXT_DIM = rgb(0x795150);
-inline Color TEXT_FAINT = rgb(0x8F6462);
-inline Color LINE = rgb(0xE6B4AE);
+inline Color TEXT_DIM = rgb(0x6B4443);
+inline Color TEXT_FAINT = rgb(0x805755);
+inline Color LINE = rgb(0xD9A6A0);
+inline Color BORDER = rgb(0x4A2B2C);
+inline Color SHADOW = rgb(0xB8847E);
 inline Color OK = rgb(0x1F7E62);
-inline Color BLUE = rgb(0x4A63BE);
-inline Color WARN = rgb(0x9C601B);
+inline Color BLUE = rgb(0x3F58B5);
+inline Color WARN = rgb(0x8A5316);
 inline Color ERR = rgb(0xB83E3E);
 inline Color QQ = rgb(0x2CA9F7);
 inline Color WECHAT = rgb(0x2DCE6A);
@@ -52,32 +54,32 @@ inline void applyTheme(int id) {
   id = ((id % 3) + 3) % 3;
   current = id;
   if (id == 0) {
-    // 粉色 — RG DS Plus 珊瑚粉 (Coral Pink) 机身色：整屏浅珊瑚粉背景 + 深棕文字
-    BG = rgb(0xF3CEC9); BG_TOP = rgb(0xFAE3DF); BG_BOT = rgb(0xEFC4BE);
-    SURFACE = rgb(0xFDF0ED); SURFACE2 = rgb(0xF9DFDA); SURFACE3 = rgb(0xEDC4BE);
-    ACCENT = rgb(0xA5413D); ACCENT_SOFT = rgb(0xF5CDC8);
-    TEXT = rgb(0x3A2223); TEXT_DIM = rgb(0x795150); TEXT_FAINT = rgb(0x8F6462);
-    LINE = rgb(0xE6B4AE);
-    OK = rgb(0x1F7E62); BLUE = rgb(0x4A63BE); WARN = rgb(0x9C601B); ERR = rgb(0xB83E3E);
+    // 粉色 — RG DS Plus 珊瑚粉机身色：平面像素风，深棕描边 + 硬阴影
+    BG = rgb(0xF3CEC9); BG_TOP = BG; BG_BOT = BG;
+    SURFACE = rgb(0xFFF7F4); SURFACE2 = rgb(0xF8E3DE); SURFACE3 = rgb(0xEAC7C1);
+    ACCENT = rgb(0xA5413D); ACCENT_SOFT = rgb(0xF1D0CB);
+    TEXT = rgb(0x3A2223); TEXT_DIM = rgb(0x6B4443); TEXT_FAINT = rgb(0x805755);
+    LINE = rgb(0xD9A6A0); BORDER = rgb(0x4A2B2C); SHADOW = rgb(0xB8847E);
+    OK = rgb(0x1F7E62); BLUE = rgb(0x3F58B5); WARN = rgb(0x8A5316); ERR = rgb(0xB83E3E);
     QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0xFFF9F7);
   } else if (id == 1) {
-    // 蓝色 — RG DS Plus 金属蓝 (Metallic Blue) 机身色：偏靛蓝的皇家蓝
-    BG = rgb(0x080B1A); BG_TOP = rgb(0x0E142E); BG_BOT = rgb(0x0A0F22);
-    SURFACE = rgb(0x131A36); SURFACE2 = rgb(0x1B2448); SURFACE3 = rgb(0x273363);
-    ACCENT = rgb(0x5B74E8); ACCENT_SOFT = rgb(0x1C2858);
-    TEXT = rgb(0xF1F4FF); TEXT_DIM = rgb(0xADB9DF); TEXT_FAINT = rgb(0x7380AC);
-    LINE = rgb(0x2F3C70);
+    // 蓝色 — 深靛蓝机身色：平涂背景，亮蓝描边
+    BG = rgb(0x080B1A); BG_TOP = BG; BG_BOT = BG;
+    SURFACE = rgb(0x121931); SURFACE2 = rgb(0x1A2346); SURFACE3 = rgb(0x26325E);
+    ACCENT = rgb(0x6E86FF); ACCENT_SOFT = rgb(0x1E2A57);
+    TEXT = rgb(0xF4F6FF); TEXT_DIM = rgb(0xC0CBEA); TEXT_FAINT = rgb(0x98A6CC);
+    LINE = rgb(0x33406F); BORDER = rgb(0x4A5B9E); SHADOW = rgb(0x04060F);
     OK = rgb(0x4ECBA1); BLUE = rgb(0x7F97F5); WARN = rgb(0xEFB25E); ERR = rgb(0xF27080);
     QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0xFFFFFF);
   } else {
-    // 黑色 — monochrome ink + silver accent
-    BG = rgb(0x050506); BG_TOP = rgb(0x0D0D0F); BG_BOT = rgb(0x08080A);
-    SURFACE = rgb(0x101013); SURFACE2 = rgb(0x17171B); SURFACE3 = rgb(0x222228);
-    ACCENT = rgb(0xE4E4EA); ACCENT_SOFT = rgb(0x2B2B33);
-    TEXT = rgb(0xF7F7FA); TEXT_DIM = rgb(0xB4B4BE); TEXT_FAINT = rgb(0x74747E);
-    LINE = rgb(0x2A2A31);
-    OK = rgb(0x5CCBA0); BLUE = rgb(0x9C9CAC); WARN = rgb(0xD9A85A); ERR = rgb(0xF07A7A);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0x17171B);
+    // 黑色 — 纯黑底 + 红色文字 / 红色描边
+    BG = rgb(0x050506); BG_TOP = BG; BG_BOT = BG;
+    SURFACE = rgb(0x0E0E11); SURFACE2 = rgb(0x16161A); SURFACE3 = rgb(0x222228);
+    ACCENT = rgb(0xFF3B3B); ACCENT_SOFT = rgb(0x3A1212);
+    TEXT = rgb(0xFF5454); TEXT_DIM = rgb(0xEE6B6B); TEXT_FAINT = rgb(0xCC6A6A);
+    LINE = rgb(0x3D1A1A); BORDER = rgb(0xC43C3C); SHADOW = rgb(0x3D1212);
+    OK = rgb(0x5CCBA0); BLUE = rgb(0xFF7A5C); WARN = rgb(0xFFB454); ERR = rgb(0xFF3B3B);
+    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); ON_ACCENT = rgb(0x0B0B0D);
   }
 }
 
