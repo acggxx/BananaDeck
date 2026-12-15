@@ -58,7 +58,7 @@
 
 ## 掌机安装
 
-发布包（二选一）：
+发布包（二选一；GitHub Releases 也提供现成下载：<https://github.com/acggxx/BananaDeck/releases/latest>，对应文件名 `BananaDeck-1.0.0-aarch64.zip`、`BananaDeck-1.0.0-root-drop.zip`、`BananaDeck-PC-1.0.0.zip`、`BananaDeck-1.0.0-all-in-one.zip`）：
 
 > **RG DS Plus（1024×768）与 RG DS（640×480）通用同一份 aarch64 包**：显示分辨率自动探测缩放，无需分别打包。
 

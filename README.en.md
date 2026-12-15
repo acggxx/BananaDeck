@@ -58,7 +58,7 @@ The UI follows BananaOS's dark rounded style and ships with three built-in theme
 
 ## Handheld installation
 
-Release packages (choose one):
+Release packages (choose one; prebuilt downloads are also available on GitHub Releases: <https://github.com/acggxx/BananaDeck/releases/latest> — assets `BananaDeck-1.0.0-aarch64.zip`, `BananaDeck-1.0.0-root-drop.zip`, `BananaDeck-PC-1.0.0.zip`, `BananaDeck-1.0.0-all-in-one.zip`):
 
 > **The same aarch64 package works for both RG DS Plus (1024×768) and RG DS (640×480)**: display resolution is detected and scaled automatically, so no separate builds are needed.
 
