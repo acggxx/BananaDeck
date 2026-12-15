@@ -4,7 +4,7 @@
 
 **Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / WeChat notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
-The UI follows BananaOS's dark rounded style and ships with three built-in themes: **Pink (default) / Blue / Black**, sampled from the three RG DS Plus body colors (Coral Pink / Metallic Blue / Matte Black). Switch anytime on the handheld (`SELECT` or the "Theme" pill at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it sits right next to the system menu and Bilinana.
+The UI follows BananaOS's dark rounded style and ships with three built-in themes: **Pink (default) / Blue / Black**, sampled from the three RG DS Plus body colors (Coral Pink / Metallic Blue / Matte Black). Switch anytime on the handheld (`SELECT` or the "Theme" pill at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it blends right in with the system menu.
 
 ![BananaDeck top and bottom screens](docs/screenshots/preview.png)
 
