@@ -1,0 +1,446 @@
+// BananaDeck — software canvas implementation.
+#include "canvas.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "stb_truetype.h"
+
+namespace bd {
+
+Canvas::Canvas(int w, int h) : w_(w), h_(h), px_(size_t(w) * size_t(h), 0xFF0B0B0E) {}
+
+bool Canvas::loadFonts(const std::string& dir) {
+  bool a = loadFace(faces_[FONT_LATIN], dir + "/PixelifySans-Medium.ttf", 0);
+  std::string cjk = dir + "/fusion-pixel-12px-proportional-zh_hans.ttf";
+  {
+    std::ifstream test(cjk, std::ios::binary);
+    if (!test) cjk = dir + "/wqy-microhei.ttc";
+  }
+  bool b = loadFace(faces_[FONT_CJK], cjk, 0);
+  return a && b;
+}
+
+void Canvas::buildStb(Face& f) {
+  f.stbuf.assign(sizeof(stbtt_fontinfo), 0);
+  f.ok = false;
+}
+
+bool Canvas::loadFace(Face& f, const std::string& path, int index) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return false;
+  in.seekg(0, std::ios::end);
+  std::streamoff len = in.tellg();
+  if (len <= 0) return false;
+  in.seekg(0, std::ios::beg);
+  f.data.resize(size_t(len));
+  if (!in.read(reinterpret_cast<char*>(f.data.data()), len)) return false;
+  while (!f.data.empty() && f.data.size() % 4) f.data.push_back(0);
+  buildStb(f);
+  int off = stbtt_GetFontOffsetForIndex(f.data.data(), index);
+  if (off < 0) return false;
+  if (!stbtt_InitFont(f.info(), f.data.data(), off)) return false;
+  stbtt_GetFontVMetrics(f.info(), &f.ascent, &f.descent, &f.lineGap);
+  f.ok = true;
+  return true;
+}
+
+void Canvas::blend(int x, int y, Color c, float cov) {
+  if (x < 0 || y < 0 || x >= w_ || y >= h_) return;
+  int a = int(cov * float(c.a) + 0.5f);
+  if (a <= 0) return;
+  if (a > 255) a = 255;
+  uint32_t& d = px_[size_t(y) * size_t(w_) + size_t(x)];
+  if (a >= 255) {
+    d = 0xFF000000u | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | c.b;
+    return;
+  }
+  uint32_t dr = (d >> 16) & 0xFF, dg = (d >> 8) & 0xFF, db = d & 0xFF;
+  uint32_t ia = 255u - uint32_t(a);
+  uint32_t r = (uint32_t(c.r) * uint32_t(a) + dr * ia + 127) / 255;
+  uint32_t g = (uint32_t(c.g) * uint32_t(a) + dg * ia + 127) / 255;
+  uint32_t b = (uint32_t(c.b) * uint32_t(a) + db * ia + 127) / 255;
+  d = 0xFF000000u | (r << 16) | (g << 8) | b;
+}
+
+void Canvas::clear(Color c) {
+  uint32_t v = 0xFF000000u | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | c.b;
+  std::fill(px_.begin(), px_.end(), v);
+}
+
+void Canvas::fillSpan(int x0, int x1, int y, Color c, float cov) {
+  if (y < 0 || y >= h_) return;
+  x0 = std::max(0, x0);
+  x1 = std::min(w_, x1);
+  for (int x = x0; x < x1; ++x) blend(x, y, c, cov);
+}
+
+void Canvas::fillRect(int x, int y, int w, int h, Color c) {
+  int x1 = x + w, y1 = y + h;
+  int cx0 = std::max(0, x), cx1 = std::min(w_, x1);
+  int cy0 = std::max(0, y), cy1 = std::min(h_, y1);
+  if (cx0 >= cx1 || cy0 >= cy1) return;
+  if (c.a >= 255) {
+    uint32_t v = 0xFF000000u | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | c.b;
+    for (int yy = cy0; yy < cy1; ++yy) {
+      uint32_t* row = px_.data() + size_t(yy) * size_t(w_);
+      std::fill(row + cx0, row + cx1, v);
+    }
+    return;
+  }
+  for (int yy = cy0; yy < cy1; ++yy)
+    for (int xx = cx0; xx < cx1; ++xx) blend(xx, yy, c, float(c.a) / 255.0f);
+}
+
+void Canvas::gradientV(int x, int y, int w, int h, Color top, Color bottom) {
+  int x0 = std::max(0, x), x1 = std::min(w_, x + w);
+  int y0 = std::max(0, y), y1 = std::min(h_, y + h);
+  if (x0 >= x1 || y0 >= y1) return;
+  if (h <= 1) h = 2;
+  for (int yy = y0; yy < y1; ++yy) {
+    float t = float(yy - y) / float(h - 1);
+    Color c = mix(top, bottom, t);
+    uint32_t v = 0xFF000000u | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | c.b;
+    uint32_t* row = px_.data() + size_t(yy) * size_t(w_);
+    std::fill(row + x0, row + x1, v);
+  }
+}
+
+void Canvas::gradientH(int x, int y, int w, int h, Color left, Color right) {
+  int x0 = std::max(0, x), x1 = std::min(w_, x + w);
+  int y0 = std::max(0, y), y1 = std::min(h_, y + h);
+  if (x0 >= x1 || y0 >= y1) return;
+  if (w <= 1) w = 2;
+  for (int yy = y0; yy < y1; ++yy)
+    for (int xx = x0; xx < x1; ++xx) {
+      float t = float(xx - x) / float(w - 1);
+      blend(xx, yy, mix(left, right, t), 1.0f);
+    }
+}
+
+void Canvas::roundRect(int x, int y, int w, int h, int r, Color c) {
+  if (w <= 0 || h <= 0) return;
+  r = std::max(0, std::min(r, std::min(w, h) / 2));
+  int py0 = std::max(0, y), py1 = std::min(h_, y + h);
+  if (py0 >= py1) return;
+  float fr = float(r), fr2 = fr * fr;
+  for (int yy = py0; yy < py1; ++yy) {
+    float py = float(yy) + 0.5f;
+    float inset = 0.0f;
+    if (r > 0) {
+      if (py < float(y + r)) {
+        float dy = float(y + r) - py;
+        inset = fr - std::sqrt(std::max(0.0f, fr2 - dy * dy));
+      } else if (py > float(y + h - r)) {
+        float dy = py - float(y + h - r);
+        inset = fr - std::sqrt(std::max(0.0f, fr2 - dy * dy));
+      }
+    }
+    float xl = float(x) + inset, xr = float(x + w) - inset;
+    if (xr <= xl) continue;
+    int xx0 = std::max(0, int(std::floor(xl - 1.0f)));
+    int xx1 = std::min(w_, int(std::ceil(xr + 1.0f)));
+    for (int xx = xx0; xx < xx1; ++xx) {
+      float px = float(xx) + 0.5f;
+      float edge = std::min(px - xl, xr - px);
+      float cov = clampf(0.5f + edge, 0.0f, 1.0f);
+      if (cov > 0.0f) blend(xx, yy, c, cov);
+    }
+  }
+}
+
+void Canvas::roundRectBorder(int x, int y, int w, int h, int r, int thick, Color border, Color fill) {
+  if (thick <= 0) {
+    roundRect(x, y, w, h, r, fill);
+    return;
+  }
+  roundRect(x, y, w, h, r, border);
+  roundRect(x + thick, y + thick, w - thick * 2, h - thick * 2, std::max(0, r - thick), fill);
+}
+
+void Canvas::circle(int cx, int cy, float r, Color c) {
+  int x0 = std::max(0, int(std::floor(cx - r - 1))), x1 = std::min(w_, int(std::ceil(cx + r + 1)));
+  int y0 = std::max(0, int(std::floor(cy - r - 1))), y1 = std::min(h_, int(std::ceil(cy + r + 1)));
+  for (int yy = y0; yy < y1; ++yy) {
+    float dy = float(yy) + 0.5f - float(cy);
+    for (int xx = x0; xx < x1; ++xx) {
+      float dx = float(xx) + 0.5f - float(cx);
+      float d = std::sqrt(dx * dx + dy * dy) - r;
+      float cov = clampf(0.5f - d, 0.0f, 1.0f);
+      if (cov > 0.0f) blend(xx, yy, c, cov);
+    }
+  }
+}
+
+void Canvas::ring(int cx, int cy, float r, int thick, Color c) {
+  arc(cx, cy, r, thick, 0.0f, float(M_PI * 2.0), c);
+}
+
+void Canvas::arc(int cx, int cy, float r, float thick, float a0, float a1, Color c) {
+  float sweep = a1 - a0;
+  if (sweep <= 0.0f) return;
+  if (sweep > float(M_PI * 2.0)) sweep = float(M_PI * 2.0);
+  bool full = sweep >= float(M_PI * 2.0) - 0.001f;
+  int x0 = std::max(0, int(std::floor(cx - r - thick - 2))), x1 = std::min(w_, int(std::ceil(cx + r + thick + 2)));
+  int y0 = std::max(0, int(std::floor(cy - r - thick - 2))), y1 = std::min(h_, int(std::ceil(cy + r + thick + 2)));
+  float halfT = thick * 0.5f;
+  for (int yy = y0; yy < y1; ++yy) {
+    float dy = float(yy) + 0.5f - float(cy);
+    for (int xx = x0; xx < x1; ++xx) {
+      float dx = float(xx) + 0.5f - float(cx);
+      float dist = std::sqrt(dx * dx + dy * dy);
+      float cov = clampf(0.5f + halfT - std::fabs(dist - r), 0.0f, 1.0f);
+      if (cov <= 0.0f) continue;
+      if (!full) {
+        float ang = std::atan2(dy, dx) + float(M_PI * 0.5);  // 0 at top, clockwise
+        float delta = std::fmod(ang - a0, float(M_PI * 2.0));
+        if (delta < 0.0f) delta += float(M_PI * 2.0);
+        if (delta > sweep) {
+          // round caps at either end
+          float cs = std::cos(a0 - float(M_PI * 0.5)), sn = std::sin(a0 - float(M_PI * 0.5));
+          float ex = cx + cs * r, ey = cy + sn * r;
+          float ce = std::cos(a1 - float(M_PI * 0.5)), se = std::sin(a1 - float(M_PI * 0.5));
+          float fx = cx + ce * r, fy = cy + se * r;
+          float d1 = std::sqrt((float(xx) + 0.5f - ex) * (float(xx) + 0.5f - ex) +
+                               (float(yy) + 0.5f - ey) * (float(yy) + 0.5f - ey)) - halfT;
+          float d2 = std::sqrt((float(xx) + 0.5f - fx) * (float(xx) + 0.5f - fx) +
+                               (float(yy) + 0.5f - fy) * (float(yy) + 0.5f - fy)) - halfT;
+          float cc = clampf(0.5f - std::min(d1, d2), 0.0f, 1.0f);
+          if (cc > 0.0f) blend(xx, yy, c, cc);
+          continue;
+        }
+      }
+      blend(xx, yy, c, cov);
+    }
+  }
+}
+
+void Canvas::line(float x0, float y0, float x1, float y1, float thick, Color c) {
+  float minx = std::min(x0, x1) - thick - 2, maxx = std::max(x0, x1) + thick + 2;
+  float miny = std::min(y0, y1) - thick - 2, maxy = std::max(y0, y1) + thick + 2;
+  int bx0 = std::max(0, int(std::floor(minx))), bx1 = std::min(w_, int(std::ceil(maxx)));
+  int by0 = std::max(0, int(std::floor(miny))), by1 = std::min(h_, int(std::ceil(maxy)));
+  float dx = x1 - x0, dy = y1 - y0;
+  float len2 = dx * dx + dy * dy;
+  float halfT = thick * 0.5f;
+  for (int yy = by0; yy < by1; ++yy) {
+    for (int xx = bx0; xx < bx1; ++xx) {
+      float px = float(xx) + 0.5f - x0, py = float(yy) + 0.5f - y0;
+      float t = len2 > 1e-6f ? clampf((px * dx + py * dy) / len2, 0.0f, 1.0f) : 0.0f;
+      float qx = px - t * dx, qy = py - t * dy;
+      float d = std::sqrt(qx * qx + qy * qy) - halfT;
+      float cov = clampf(0.5f - d, 0.0f, 1.0f);
+      if (cov > 0.0f) blend(xx, yy, c, cov);
+    }
+  }
+}
+
+void Canvas::glow(int cx, int cy, float radius, Color c, int peakAlpha) {
+  if (radius <= 1.0f || peakAlpha <= 0) return;
+  int x0 = std::max(0, int(cx - radius)), x1 = std::min(w_, int(cx + radius));
+  int y0 = std::max(0, int(cy - radius)), y1 = std::min(h_, int(cy + radius));
+  Color cc = c;
+  for (int yy = y0; yy < y1; ++yy) {
+    float dy = (float(yy) + 0.5f - float(cy)) / radius;
+    for (int xx = x0; xx < x1; ++xx) {
+      float dx = (float(xx) + 0.5f - float(cx)) / radius;
+      float d = std::sqrt(dx * dx + dy * dy);
+      if (d >= 1.0f) continue;
+      float a = (1.0f - d);
+      a = a * a * float(peakAlpha) / 255.0f;
+      cc.a = 255;
+      blend(xx, yy, cc, a);
+    }
+  }
+}
+
+// --------------------------------------------------------------------------- text
+
+int Canvas::chooseFace(int face, uint32_t cp) {
+  Face& want = faces_[face];
+  if (want.ok && stbtt_FindGlyphIndex(want.info(), int(cp)) != 0) return face;
+  int other = face == FONT_LATIN ? FONT_CJK : FONT_LATIN;
+  Face& alt = faces_[other];
+  if (alt.ok && stbtt_FindGlyphIndex(alt.info(), int(cp)) != 0) return other;
+  return -1;
+}
+
+const Canvas::Glyph* Canvas::getGlyph(int face, uint32_t cp, int size) {
+  Face& f = faces_[face];
+  if (!f.ok) return nullptr;
+  uint64_t key = (uint64_t(size) << 32) | uint64_t(cp);
+  auto it = f.glyphs.find(key);
+  if (it != f.glyphs.end()) return &it->second;
+  float scale = stbtt_ScaleForPixelHeight(f.info(), float(size));
+  int gi = stbtt_FindGlyphIndex(f.info(), int(cp));
+  int advW = 0, lsb = 0;
+  stbtt_GetGlyphHMetrics(f.info(), gi, &advW, &lsb);
+  Glyph g;
+  g.adv = float(advW) * scale;
+  int w = 0, h = 0, xoff = 0, yoff = 0;
+  unsigned char* bmp = stbtt_GetCodepointBitmap(f.info(), 0, scale, int(cp), &w, &h, &xoff, &yoff);
+  if (bmp && w > 0 && h > 0) {
+    g.w = w;
+    g.h = h;
+    g.xoff = xoff;
+    g.yoff = yoff;
+    g.a.assign(bmp, bmp + size_t(w) * size_t(h));
+  }
+  if (bmp) std::free(bmp);
+  auto res = f.glyphs.emplace(key, std::move(g));
+  return &res.first->second;
+}
+
+int Canvas::fontLineHeight(int face, int size) {
+  Face& f = faces_[face];
+  if (!f.ok) return size + 4;
+  float s = stbtt_ScaleForPixelHeight(f.info(), float(size));
+  return int(std::ceil((f.ascent - f.descent + f.lineGap) * s));
+}
+
+int Canvas::textWidth(int face, int size, const std::string& s) {
+  float width = 0;
+  auto cps = utf8Decode(s);
+  int primary = face;
+  Face& pf = faces_[primary];
+  if (!pf.ok) return 0;
+  float pscale = stbtt_ScaleForPixelHeight(pf.info(), float(size));
+  for (uint32_t cp : cps) {
+    if (cp == '\n') continue;
+    int used = chooseFace(primary, cp);
+    if (used < 0) continue;
+    const Glyph* g = getGlyph(used, cp, size);
+    if (!g) continue;
+    if (used == primary) {
+      width += g->adv;
+    } else {
+      // same pixel size; recompute advance with primary scale-like size
+      width += g->adv;
+    }
+  }
+  (void)pscale;
+  return int(std::lround(width));
+}
+
+void Canvas::drawRun(int primary, int size, int& x, int baseline, Color c, uint32_t cp) {
+  int used = chooseFace(primary, cp);
+  if (used < 0) return;
+  const Glyph* g = getGlyph(used, cp, size);
+  if (!g) return;
+  int gx = x + g->xoff;
+  int gy = baseline + g->yoff;
+  for (int yy = 0; yy < g->h; ++yy) {
+    for (int xx = 0; xx < g->w; ++xx) {
+      uint8_t a = g->a[size_t(yy) * size_t(g->w) + size_t(xx)];
+      if (a) blend(gx + xx, gy + yy, c, float(a) / 255.0f);
+    }
+  }
+  x += int(std::lround(g->adv));
+}
+
+int Canvas::text(int face, int size, int x, int y, Color c, const std::string& s) {
+  Face& f = faces_[face];
+  if (!f.ok) return 0;
+  float scale = stbtt_ScaleForPixelHeight(f.info(), float(size));
+  int baseline = y + int(std::lround(float(f.ascent) * scale));
+  int cur = x;
+  int start = x;
+  for (uint32_t cp : utf8Decode(s)) {
+    if (cp == '\n') continue;
+    drawRun(face, size, cur, baseline, c, cp);
+  }
+  return cur - start;
+}
+
+int Canvas::textEllipsis(int face, int size, int x, int y, int maxW, Color c, const std::string& s,
+                        int align) {
+  std::string out = s;
+  int w = textWidth(face, size, out);
+  if (maxW > 0 && w > maxW) {
+    auto cps = utf8Decode(s);
+    std::string ell = "…";
+    int ellW = textWidth(face, size, ell);
+    std::string cur;
+    int curW = 0;
+    for (uint32_t cp : cps) {
+      std::string ch = utf8Encode(cp);
+      int cw = textWidth(face, size, ch);
+      if (curW + cw + ellW > maxW) break;
+      cur += ch;
+      curW += cw;
+    }
+    out = cur + ell;
+    w = textWidth(face, size, out);
+  }
+  int drawX = x;
+  if (align == 1) drawX = x + (maxW > 0 ? (maxW - w) / 2 : -w / 2);
+  else if (align == 2) drawX = x + (maxW > 0 ? maxW - w : -w);
+  text(face, size, drawX, y, c, out);
+  return w;
+}
+
+std::vector<std::string> Canvas::wrapText(int face, int size, int maxW, const std::string& s,
+                                          int maxLines) {
+  std::vector<std::string> lines;
+  auto cps = utf8Decode(s);
+  std::string line;
+  int lineW = 0;
+  for (size_t i = 0; i < cps.size(); ++i) {
+    uint32_t cp = cps[i];
+    if (cp == '\n') {
+      lines.push_back(line);
+      line.clear();
+      lineW = 0;
+      if (int(lines.size()) >= maxLines) return lines;
+      continue;
+    }
+    std::string ch = utf8Encode(cp);
+    int cw = textWidth(face, size, ch);
+    if (lineW + cw > maxW && !line.empty()) {
+      lines.push_back(line);
+      line.clear();
+      lineW = 0;
+      if (int(lines.size()) >= maxLines) {
+        // Trim last line if there is more content.
+        if (i < cps.size()) {
+          std::string& last = lines.back();
+          while (!last.empty() && textWidth(face, size, last + "…") > maxW) {
+            auto lc = utf8Decode(last);
+            lc.pop_back();
+            std::string n;
+            for (uint32_t c2 : lc) n += utf8Encode(c2);
+            last = n;
+          }
+          last += "…";
+        }
+        return lines;
+      }
+    }
+    line += ch;
+    lineW += cw;
+  }
+  if (!line.empty() && int(lines.size()) < maxLines) lines.push_back(line);
+  return lines;
+}
+
+int Canvas::paragraph(int face, int size, int x, int y, int maxW, int lineH, Color c,
+                      const std::string& s, int maxLines) {
+  auto lines = wrapText(face, size, maxW, s, maxLines);
+  int yy = y;
+  for (const auto& l : lines) {
+    text(face, size, x, yy, c, l);
+    yy += lineH;
+  }
+  return int(lines.size()) * lineH;
+}
+
+}  // namespace bd

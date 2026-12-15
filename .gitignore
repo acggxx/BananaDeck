@@ -1,0 +1,7 @@
+# Build outputs (rebuild with tools/package.py and the zig commands in README)
+/build/
+/dist/
+__pycache__/
+*.pyc
+*.miora
+Thumbs.db

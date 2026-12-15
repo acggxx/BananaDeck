@@ -1,0 +1,51 @@
+// BananaDeck — dual-screen UI (top: clock + messages, bottom: PC dashboard).
+#pragma once
+
+#include <deque>
+#include <string>
+#include <vector>
+
+#include "canvas.h"
+#include "model.h"
+
+namespace bd {
+
+class App {
+ public:
+  App();
+
+  // Called once per received state; feeds sparklines and detects new messages.
+  void ingest(const State& st, double now);
+  void addHistory(double down, double up, double cpu, double mem, double gpu);
+
+  // Draw the whole 1024x1536 canvas.
+  void draw(Canvas& c, const State& st, const DateTime& dt, double now, double epochNow);
+
+  void invalidateBackground() { bgCache_.clear(); }
+
+  int page = 0;  // 0 = overview, 1 = connection / settings
+  double flashUntil = 0.0;
+  int lastSeenNotify = -1;
+  std::string lastNotifyApp, lastNotifyTitle;
+  std::deque<double> downHist, upHist, cpuHist, memHist, gpuHist;
+
+ private:
+  void drawTop(Canvas& c, const State& st, const DateTime& dt, double now, double epochNow);
+  void drawBottom(Canvas& c, const State& st, double now, double epochNow);
+  void drawOverview(Canvas& c, const State& st, double epochNow);
+  void drawConnection(Canvas& c, const State& st, double now, double epochNow);
+  void drawCardHeader(Canvas& c, int x, int y, int w, int kind, const std::string& title,
+                      const std::string& sub, Color accent, const std::string& chip, bool chipOk);
+  void drawGaugeCard(Canvas& c, int x, int y, int w, int h, int kind, const std::string& title,
+                     const std::string& sub, Color accent, bool hasPct, double pct,
+                     const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
+  void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist, Color color);
+  void drawIcon(Canvas& c, int kind, int cx, int cy, Color color);
+  void drawFooter(Canvas& c, const State& st);
+  void drawRadar(Canvas& c, int cx, int cy, double now, Color accent);
+  void paintBackground(Canvas& c);
+  double now_;
+  std::vector<uint32_t> bgCache_;
+};
+
+}  // namespace bd

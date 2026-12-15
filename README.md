@@ -1,0 +1,246 @@
+# BananaDeck
+
+**中文** | [English](README.en.md)
+
+**BananaOS 双屏电脑副驾** —— 让 RG DS Plus / RG DS 掌机变成电脑的第二块屏幕：上屏是像素大时钟 + QQ / 微信消息镜像，下屏是电脑实时状态面板（CPU、内存、GPU、网络、系统）。同一 Wi-Fi 局域网直连，无需路由器端口映射、无需登录账号，断网也能继续当时钟用。
+
+界面沿用 BananaOS 的深色圆角风格，内置 **粉色（默认）/ 蓝色 / 黑色** 三套主题，配色分别取自 RG DS Plus 的三种机身配色（珊瑚粉 / 金属蓝 / 哑光黑），可随时在掌机上切换（`SELECT` 键或触摸下屏底部「主题」按钮，自动记忆，Pixelify Sans + 缝合像素中文字体），和系统菜单、Bilinana 放在一起毫无违和感。
+
+![BananaDeck 上下屏总览](docs/screenshots/preview.png)
+
+| 上屏 · 时钟 + 消息 | 下屏 · 电脑状态 | 连接页 |
+| --- | --- | --- |
+| ![上屏](docs/screenshots/top.png) | ![下屏](docs/screenshots/bottom.png) | ![连接页](docs/screenshots/connect.png) |
+
+**三种主题**
+
+| 粉色（默认 · 珊瑚粉：浅粉背景，取自机身 Coral Pink） | 蓝色（金属蓝，取自机身 Metallic Blue） | 黑色（哑光黑单色 + 银灰） |
+| --- | --- | --- |
+| ![粉色主题](docs/screenshots/theme-pink.png) | ![蓝色主题](docs/screenshots/theme-blue.png) | ![黑色主题](docs/screenshots/theme-black.png) |
+
+---
+
+## 功能
+
+**上屏（1024×768）**
+
+- 像素大时钟 `HH:MM` + 秒数、`M月D日 星期X`，完全本地走时，和电脑断线也照常显示
+- QQ / 微信消息卡片：应用色圆标（QQ 蓝、微信 绿）、标题、正文 2 行截断、相对时间；新消息到达时卡片描边闪烁 + 角标未读数（`QQ n · 微信 m`）
+- 最多同时展示最近 3 条，`Y` 键一键清空（同时通知电脑端清空队列）
+- 右上角连接状态胶囊：`已连接 · 主机名` / `需要配对码` / `正在寻找电脑…`；旁边是**掌机电量胶囊**（电池图标 + 百分比，充电 / 充满显示绿色并标注「充电中 / 已充满」，≤15% 变红）
+
+**下屏（1024×768）**
+
+- **概览页**：CPU / 内存 / GPU 三张环形仪表卡（CPU 温度与频率、内存可用与总量、显卡温度与显存占用），网络卡（下载 / 上传速率 + 60 秒双色 sparkline），系统卡（前台窗口、开机时长、系统版本、**掌机电量**，直接读取 `/sys/class/power_supply`）
+- **连接页**：未连接时是雷达搜索动画 + 已发现的电脑列表 + 三步接入指引；已连接时显示电脑信息与「自动发现 / 消息镜像 / 本地直连」说明
+- 底部「概览 / 连接」页签与「主题」胶囊按钮，支持触摸点击切换；`SELECT` 键循环切换主题（粉色 → 蓝色 → 黑色），写入 `/data/BananaDeck/theme.txt`，重启保持
+- 三套主题，配色取自 RG DS Plus 三种机身色：**粉色**（默认，珊瑚粉：整屏浅珊瑚粉背景 `#F3CEC9` + 深棕文字 + 砖红强调色 `#A5413D`）、**蓝色**（金属蓝：靛蓝底 + 皇家蓝 `#5B74E8`）、**黑色**（哑光黑：纯黑单色 + 银灰 `#E4E4EA`）；QQ 蓝 / 微信绿气泡标识保留品牌色
+
+**电脑端（Windows 10 / 11）**
+
+- `BananaDeck-PC.exe` 独立代理（由 `bananadeck_pc.py` 用 PyInstaller 打包）：**免安装 Python / pip / 任何运行库**，双击 `BananaDeck-PC.bat` 即用；每 2 秒 UDP 广播 beacon，掌机发来查询时立即应答；掌机 TCP 连上后每秒推送一份状态快照，QQ / 微信通知实时推送
+- CPU（总占用 / 各核 / 频率 / 温度；温度在 Windows 由内置 LibreHardwareMonitorLib 经 PawnIO 读取）、内存、NVIDIA GPU（`nvidia-smi`：占用率、温度、显存）、网络速率（psutil）、前台窗口、系统信息
+- **QQ 通知镜像**：通过 `UserNotificationListener`（pywinrt）读取 Windows Toast；`--all` 可镜像所有应用
+- **微信通知镜像（微信 4.x 适配）**：微信 4.x 根本不往 Windows 通知中心投递 Toast，因此改为本地识别——① 最小化/后台时的右下角**新消息气泡**（截图 + Windows OCR 读取联系人与预览）；② 微信窗口打开时的**聊天列表**（窗口捕获 + OCR 识别带红色未读角标的会话）。依赖的 Pillow、WinRT 通知与 Windows OCR 组件均已打入 exe，无需额外安装；建议保持微信窗口打开（或仅最小化，不要退出）以获得稳定同步
+- `--demo` 演示模式：假遥测 + 每 7–13 秒随机推送 QQ / 微信消息，没有电脑或没开 QQ 也能直接看效果
+- exe 已内置 Python 运行时与全部依赖；源码模式 `bananadeck_pc.py` + `requirements.txt` 仅供开发调试
+
+**掌机端（RG DS Plus / RG DS）**
+
+- 纯 C++17 原生应用，静态链接（musl），Zig 交叉编译，单文件约 9.4 MB，不依赖 SDL / GTK / Python
+- 直接通过 DRM/KMS dumb buffer 驱动 `DSI-2`（上屏）和 `DSI-1`（下屏），软件 RGBA 画布 1024×1536 一次合成再裁切上屏
+- **RG DS 自适应**：同一份程序同时支持 RG DS Plus（1024×768 双屏）与 RG DS（640×480 双屏，4 英寸 IPS）。启动时从 KMS 读取两块 DSI 面板的真实分辨率，逻辑布局仍按 1024×768 绘制，输出时若不是 1024×768 则按面积平均缩放到实际面板分辨率（640×480 正好 5/8）；触摸输入按 raw 范围自动映射回 1024×768 逻辑坐标，按键、触摸、主题切换与电脑端协议完全一致，不需要另装版本
+- 自绘 TrueType 文字（stb_truetype，按码点回退中英文字体），圆角卡片、环形仪表、SVG 风格图标全部程序绘制
+- 运行时可切换三套配色主题，背景缓存即时重建
+- 背景缓存 + 按行扫描圆角光栅化，实测绘制约 65 ms/帧，稳定 ~12 fps
+
+---
+
+## 掌机安装
+
+发布包（二选一）：
+
+> **RG DS Plus（1024×768）与 RG DS（640×480）通用同一份 aarch64 包**：显示分辨率自动探测缩放，无需分别打包。
+
+- `dist/BananaDeck-1.0.0-直接放根目录.zip`：**最省事**。解压后把里面的内容原样放到掌机数据分区根目录（能看到 `roms/` 的那一层，一般是 `/data`）即可，包内自带 `BananaDeck/`、`roms/ports/BananaDeck.sh` 和 `roms/ports/images/BananaDeck.png`，不用跑 `install.sh`：
+
+  ```sh
+  scp BananaDeck-1.0.0-直接放根目录.zip root@<掌机IP>:/data/
+  ssh root@<掌机IP>
+  cd /data && unzip -o BananaDeck-1.0.0-直接放根目录.zip
+  ```
+
+- `dist/BananaDeck-1.0.0-aarch64.zip` / `dist/BananaDeck-1.0.0-直接放根目录.zip`：安装脚本版。解压到任意目录后执行 `sh install.sh`，效果相同：
+
+  ```sh
+  scp BananaDeck-1.0.0-aarch64.zip root@<掌机IP>:/tmp/
+  ssh root@<掌机IP>
+  cd /tmp && unzip -o BananaDeck-1.0.0-aarch64.zip
+  sh install.sh
+  ```
+
+  两个包最终都会得到：
+
+  - `/data/BananaDeck/`（可执行文件、字体、电脑端脚本/独立 exe、截图；已有的 `token.txt` / `host.txt` / `theme.txt` 会保留）
+  - `/data/roms/ports/BananaDeck.sh`（Ports 入口）
+  - `/data/roms/ports/images/BananaDeck.png`
+
+2. 回到掌机桌面：**Ports 栏** → **BananaDeck**。首次进入如果 Ports 列表没刷新，退出再进一次菜单或重启掌机即可。
+
+3. 电脑端（Windows）运行代理：解压 `dist/BananaDeck-PC-1.0.0.zip`，双击 `BananaDeck-PC.bat`。**无需安装 Python、pip 或任何运行库**，exe 已内置运行时、psutil、Pillow、WinRT 通知 / OCR 组件与 CPU 温度库 LibreHardwareMonitorLib（整个程序约 30 MB，直接调用同目录 `BananaDeck-PC.exe`）。想先看演示：双击 `BananaDeck-PC-demo.bat`，或在掌机端选「连接」页查看指引。
+
+4. 要求掌机和电脑在**同一个 Wi-Fi / 局域网**；Windows 防火墙首次弹窗请允许 `BananaDeck-PC.exe` 的**专用网络**访问（UDP 47820 + TCP 47821）。
+
+> **通知权限**：Windows 11 需要在「设置 → 隐私和安全性 → 通知」里允许 `BananaDeck-PC.exe` 访问通知（首次运行代理会自动弹授权申请），这是 QQ 消息镜像的前提。未授权时状态面板照常工作，QQ 消息不会镜像。
+>
+> **微信消息**：微信 4.x 不会把消息写进 Windows 通知，因此由电脑端通过窗口截图 + Windows OCR 识别（右下角新消息气泡 + 微信聊天列表红色未读角标）。请保持微信处于登录状态；把微信窗口开着（不要最小化到托盘）可获得最稳定的列表同步，最小化时依赖新消息气泡。所需的 Pillow、WinRT 通知与 OCR 组件都已打包在 `BananaDeck-PC.exe` 内，无需额外安装。
+
+### 可选配置
+
+| 文件（掌机 `/data/BananaDeck/`） | 作用 |
+| --- | --- |
+| `token.txt` | 配对码。写入后电脑端也要用 `--token <同一个码>` 启动，否则掌机显示「需要配对码」并拒绝连接 |
+| `host.txt` | 固定电脑地址，例如 `192.168.5.19` 或 `192.168.5.19:47821`；不写则自动发现 |
+| `theme.txt` | 主题：`pink`（默认）/ `blue` / `black`。由掌机 `SELECT` 键或触摸「主题」按钮自动写入，也可手动编辑 |
+
+电脑端同名参数：`--token CODE`、`--port 47821`、`--disco-port 47820`、`--interval 1`、`--all`。
+
+---
+
+## 按键与触摸
+
+| 操作 | 功能 |
+| --- | --- |
+| `A` / `L1` / `R1` | 切换下屏页面（概览 ⇄ 连接） |
+| `B` | 在连接页时返回概览；在概览页时退出应用 |
+| `Y` | 清空上屏消息并通知电脑端清空 |
+| `X` | 立即重新搜索电脑（重新广播 who） |
+| `SELECT` | 循环切换主题（粉色 → 蓝色 → 黑色，立即生效并保存） |
+| `START` / `MODE` | 退出应用 |
+| 触摸下屏底部「概览 / 连接」页签 | 切换页面 |
+| 触摸下屏底部「主题 · 粉色 / 蓝色 / 黑色」胶囊 | 切换主题（等同 `SELECT`） |
+
+> 键码沿用 BananaOS 的 `retrogame_joypad` 映射：物理 A 为 `BTN_EAST (305)`、物理 B 为 `BTN_SOUTH (304)`。
+
+---
+
+## 目录结构
+
+```text
+BananaDeck/
+├── README.md                 中文说明（本文件）
+├── README.en.md              English README
+├── docs/screenshots/         效果图（三套主题预览 + 上/下屏/连接页，由宿主渲染器生成）
+├── device/                   掌机端（C++17，交叉编译为 aarch64 静态 ELF，RG DS Plus / RG DS 自适应）
+│   ├── src/
+│   │   ├── main_device.cpp   设备入口：显示、输入、主循环、--probe / --dump
+│   │   ├── main_host.cpp     Windows 宿主渲染器：生成 top/bottom/preview/connect 截图
+│   │   ├── app.cpp/.h        UI：上屏时钟 + 消息，下屏概览 / 连接页，背景缓存
+│   │   ├── canvas.cpp/.h     软件 RGBA 画布 + stb_truetype 文字 + 形状/环形/折线
+│   │   ├── drm.cpp/.h        DRM/KMS 双面板：dumb buffer、SETCRTC、PAGE_FLIP、按实际面板分辨率缩放
+│   │   ├── input.cpp/.h      evdev：手柄 / 触摸，恢复 tpctrl
+│   │   ├── net.cpp/.h        UDP 发现 + TCP 长连接、JSON 协议
+│   │   ├── json.h            轻量 JSON 解析
+│   │   ├── model.h           共享状态模型（Shared / State / Notify）
+│   │   └── util.h            颜色 / 主题 / 时间 / 数值格式化
+│   ├── third_party/          stb_truetype.h (v1.28, MIT)
+│   ├── assets/fonts/         PixelifySans-Medium.ttf、fusion-pixel-12px-proportional-zh_hans.ttf
+│   ├── images/BananaDeck.png 应用图标（256×256）
+│   ├── launch.sh             Ports / Store 启动脚本（处理 /run/banana/panel-off）
+│   └── ports/BananaDeck.sh   Ports 入口
+├── pc/
+│   ├── BananaDeck-PC.exe     Windows 独立代理（免 Python，打包产物）
+│   ├── bananadeck_pc.py      Windows 电脑端源码（开发 / 排障用）
+│   ├── requirements.txt      源码模式依赖：psutil + pywinrt（通知 / OCR）+ Pillow
+│   ├── BananaDeck-PC.bat     双击启动（调用独立 exe）
+│   ├── BananaDeck-PC-demo.bat 双击演示模式
+│   ├── lhm/                  LibreHardwareMonitorLib.dll 等（CPU 温度读取，MPL-2.0，含 NOTICE）
+│   └── README-PC.txt         电脑端说明
+├── tools/package.py          打包脚本：生成 aarch64 安装包、直接放根目录包与 PC 包
+├── tools/build_pc_exe.py     构建 BananaDeck-PC.exe（PyInstaller，仅构建机需要）
+├── tools/qa/                 真机 QA 工具：vpad.py（uinput 虚拟手柄）、device_qa.sh（端口启动 + 按键注入 + 抽帧）
+├── dist/                     打包产物
+└── build/                    编译产物（bananadeck-arm、bananadeck_host.exe、效果图）
+```
+
+---
+
+## 协议（局域网，newline-delimited JSON）
+
+**UDP 47820 · 发现**
+
+- 电脑端每 2 秒向 `255.255.255.255` 及各网卡广播地址发送 beacon：
+  `{"app":"bananadeck","proto":1,"name":"<主机名>","ip":"192.168.5.19","port":47821,"disco":47820,"token":false,"ver":"1.0.0"}`
+- 掌机每 2 秒广播 `{"q":"bananadeck.who","proto":1}`；电脑端收到后立即回一条单播 beacon。掌机侧 beacon 15 秒过期。
+
+**TCP 47821 · 数据**
+
+| 方向 | 消息 |
+| --- | --- |
+| 掌机 → 电脑 | `{"t":"hello","proto":1,"device":"RG DS Plus","token":"..."}` |
+| 电脑 → 掌机 | `{"t":"welcome","proto":1,"name":"<主机名>","ver":"1.0.0"}` 或 `{"t":"denied","why":"token"}` |
+| 电脑 → 掌机 | 每 `--interval` 秒（默认 1 s）：`{"t":"state","cpu":{...},"mem":{...},"gpu":{...},"net":{...},"sys":{...},"apps":{"qq":n,"wechat":m},"notifies":[...]}` |
+| 电脑 → 掌机 | 新消息即时：`{"t":"notify","id":...,"app":"qq"|"wechat","title":"...","body":"...","ts":...}` |
+| 掌机 → 电脑 | `{"t":"ping","ts":...}` → `{"t":"pong","ts":...}`（每 5 秒） |
+| 掌机 → 电脑 | `{"t":"cmd","op":"clear_notify"}` / `{"t":"cmd","op":"demo_notify"}` |
+
+`state.cpu`：`{pct, cores[], temp?, freq?, name?}`；`state.mem`：`{pct, used, total}`（字节）；`state.gpu`：`{name, pct, temp, used, total, mem_pct}`（无 N 卡时为 `null`）；`state.net`：`{down, up}`（字节/秒）；`state.sys`：`{host, os, uptime, fg}`。
+
+---
+
+## 从源码构建
+
+依赖 [Zig](https://ziglang.org/)（自带 clang 与 musl 交叉工具链，无需单独安装 GCC / 交叉编译器）。
+
+```sh
+# 掌机端（ARM64 静态 ELF）
+zig c++ -std=c++17 -O2 -target aarch64-linux-musl -static \
+  -I device/src -I device/third_party \
+  device/src/main_device.cpp device/src/app.cpp device/src/canvas.cpp \
+  device/src/drm.cpp device/src/input.cpp device/src/net.cpp \
+  -o build/bananadeck-arm
+
+# Windows 宿主渲染器（生成效果图）
+zig c++ -std=c++17 -O2 -I device/src -I device/third_party \
+  device/src/main_host.cpp device/src/app.cpp device/src/canvas.cpp \
+  -o build/bananadeck_host.exe
+./build/bananadeck_host.exe --fonts device/assets/fonts --out build/shots_fusion
+
+# 电脑端独立 exe（仅构建机需要：pip install pyinstaller pillow psutil + pc/requirements.txt）
+python tools/build_pc_exe.py
+
+# 打包（PC 包会包含 build/BananaDeck-PC.exe）
+python tools/package.py
+```
+
+掌机真机调试参数：
+
+- `./bananadeck --probe --seconds 8`：不初始化 DRM / 输入（SSH 直跑也能用），只验证网络与渲染耗时，每帧打印 `[probe] conn=1 pc=...`
+- `./bananadeck --dump /tmp/qa --dump-every 2`：运行中每 2 秒把上 / 下屏画布写成 `top.bmp` / `bottom.bmp`，用于远程确认双屏实际画面
+
+从电脑远程启动（无需手动点 Ports 菜单，BananaOS 菜单会释放 DRM master）：
+
+```sh
+printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
+```
+
+---
+
+## 常见问题
+
+- **掌机一直「正在寻找电脑…」**：确认在同一局域网、电脑端已启动、防火墙放行 UDP 47820 / TCP 47821。可在 `/data/BananaDeck/host.txt` 写死电脑 IP（如 `192.168.5.19`）跳过广播发现。
+- **显示「需要配对码」**：掌机 `/data/BananaDeck/token.txt` 与电脑端 `--token` 不一致或电脑端未带 `--token`。
+- **GPU 为空**：仅支持 NVIDIA（`nvidia-smi` 在 PATH 中）；核显 / AMD 卡时 GPU 卡片显示 `--`，其余功能不受影响。
+- **CPU 温度显示 `--°C`**：Windows 版 psutil 没有温度接口，电脑端改用内置的 LibreHardwareMonitorLib 读取 CPU 封装传感器，需要电脑装有 PawnIO 驱动（管理员终端执行 `winget install namazso.PawnIO`，装完重新打开电脑端；个别机器还需以管理员身份运行 exe）。驱动缺失时只有 CPU 温度保持 `--°C`，其余指标不受影响。Linux 主机直接走 psutil，无需驱动。
+- **没有 QQ / 微信消息**：① QQ 依赖 Windows 通知访问权限——在「设置 → 系统 → 通知」允许 BananaDeck-PC.exe，或重新运行 `BananaDeck-PC.bat` 按提示授权；② 微信 4.x 不走系统通知，由电脑端识别微信气泡 / 聊天列表，请保持微信登录且不要退出；为了稳定同步建议把微信主窗口开着（最小化时只能靠气泡，可能漏掉未弹出气泡的消息），所需 Pillow 与 OCR 组件已内置在 exe 中；③ 先用 `BananaDeck-PC.exe --demo` 验证卡片显示。
+- **更换主题**：`SELECT` 键或触摸下屏底部「主题」胶囊循环切换；也可手动改 `/data/BananaDeck/theme.txt` 为 `pink` / `blue` / `black` 后重启应用。
+- **RG DS 能用吗**：可以，直接安装同一份 aarch64 包（`BananaDeck-1.0.0-aarch64.zip` 或 `BananaDeck-1.0.0-直接放根目录.zip`）。程序会从 DRM 读取 RG DS 的 640×480 双面板并按 5/8 缩放 1024×768 逻辑布局，触摸坐标自动归一化，其余功能与 RG DS Plus 相同；日志里会出现 `panel DSI-2 640x480` / `panel DSI-1 640x480` 以及 `logical 1024x768 -> panel 640x480` 字样。
+- **日志**：掌机 `/data/BananaDeck/bananadeck.log`；电脑端直接输出在终端。
+
+## 许可
+
+- 本项目代码：MIT
+- `stb_truetype.h`：MIT（公共领域双许可）
+- `PixelifySans-Medium.ttf`：SIL OFL 1.1
+- `fusion-pixel-12px-proportional-zh_hans.ttf`（缝合像素字体）：SIL OFL 1.1，许可文本见 `device/assets/fonts/OFL-fusion-pixel.txt`
+- `pc/lhm/` 内的 LibreHardwareMonitorLib / HidSharp（v0.9.6）：Mozilla Public License 2.0，许可文本与说明见 `pc/lhm/LICENSE-LibreHardwareMonitor.txt`、`pc/lhm/NOTICE.txt`

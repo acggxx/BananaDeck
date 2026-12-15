@@ -1,0 +1,12 @@
+LibreHardwareMonitorLib (v0.9.6) — bundled unmodified for Windows CPU temperature
+================================================================================
+Files:   LibreHardwareMonitorLib.dll, HidSharp.dll and the System.* support
+         assemblies in this folder.
+Source:  https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+License: Mozilla Public License 2.0 (see LICENSE-LibreHardwareMonitor.txt)
+
+BananaDeck-PC loads LibreHardwareMonitorLib through pythonnet to read the CPU
+package temperature sensor on Windows. With LibreHardwareMonitor 0.9.5+ this
+needs the PawnIO driver (https://pawnio.eu/, `winget install namazso.PawnIO`);
+older builds fall back to WinRing0, and running as administrator may also be
+required. Without the driver the CPU temperature simply stays "--°C".
