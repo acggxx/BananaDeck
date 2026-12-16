@@ -868,9 +868,16 @@ class WeChatWindowWatcher:
         from winrt.windows.media.ocr import OcrEngine
         from winrt.windows.storage.streams import DataWriter
         w, h = im.size
-        b, g, r = im.split()
+        # ClearType renders CJK text with coloured sub-pixel fringes (red/blue
+        # edges). Passing those straight to OCR badly hurts recognition, and
+        # the old code also mixed up the channel order when feeding BGRA8
+        # (it emitted R,G,B,A while the bitmap expects B,G,R,A). Convert to
+        # luminance first, then copy the same grey value into all three
+        # channels: this kills the colour fringes and makes the channel order
+        # irrelevant, so small pixel fonts recognise far more reliably.
+        gray = im.convert("L")
         a = Image.new("L", (w, h), 255)
-        bgra = Image.merge("RGBA", (b, g, r, a)).tobytes()
+        bgra = Image.merge("RGBA", (gray, gray, gray, a)).tobytes()
         sb = SoftwareBitmap(BitmapPixelFormat.BGRA8, w, h, BitmapAlphaMode.PREMULTIPLIED)
         dw = DataWriter()
         dw.write_bytes(bytearray(bgra))
@@ -927,7 +934,7 @@ class WeChatWindowWatcher:
         if box[2] - box[0] < 80 or box[3] - box[1] < 40:
             return "", ""
         im = ImageGrab.grab(bbox=box, all_screens=True).convert("RGB")
-        im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+        im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
         try:
             raw = asyncio.run(self._ocr_async(im))
         except Exception:
@@ -943,7 +950,7 @@ class WeChatWindowWatcher:
             return "", ""
         rows: list[list[tuple]] = []
         for ln in lines:
-            if rows and abs(ln[0] - rows[-1][0][0]) <= 16:
+            if rows and abs(ln[0] - rows[-1][0][0]) <= 24:
                 rows[-1].append(ln)
             else:
                 rows.append([ln])
@@ -979,7 +986,7 @@ class WeChatWindowWatcher:
         y0 = int(round(110 * sy))
         if x1 - x0 < 80 or H - y0 < 100:
             return []
-        scale = 2
+        scale = 3
         crop = im.crop((x0, y0, x1, H)).convert("RGB")
         crop = crop.resize((crop.width * scale, crop.height * scale), Image.LANCZOS)
         try:
