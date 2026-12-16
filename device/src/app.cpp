@@ -421,10 +421,12 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
     int textW = c.textWidth(FONT_LATIN, 32, brand);
     int bw = 54 + textW + 18;
     int bx = MARGIN, by = 22, bh = 54;
-    hardBox(c, bx, by, bw, bh, theme::ACCENT, theme::BORDER, true, 3);
-    drawIcon(c, ICON_CLOCK, bx + 27, by + 27, theme::ON_ACCENT);
+    // Tinted fill (not a full accent slab): the brand stays clear without a
+    // bright block glowing in the corner of the small screen.
+    hardBox(c, bx, by, bw, bh, theme::SURFACE2, theme::BORDER, true, 3);
+    drawIcon(c, ICON_CLOCK, bx + 27, by + 27, theme::ACCENT);
     int blh = c.fontLineHeight(FONT_LATIN, 32);
-    c.text(FONT_LATIN, 32, bx + 54, by + (bh - blh) / 2, theme::ON_ACCENT, brand);
+    c.text(FONT_LATIN, 32, bx + 54, by + (bh - blh) / 2, theme::ACCENT, brand);
 
     const int chH = 52, chY = 23;
     int battX = RIGHT, battW = 0;
@@ -765,10 +767,17 @@ void App::drawFooter(Canvas& c, const State& st) {
   };
   for (int i = 0; i < 2; ++i) {
     bool active = page == i;
-    hardBox(c, tabs[i].x, y, tabs[i].w, h, active ? theme::ACCENT : theme::SURFACE, theme::BORDER, true, 3);
+    // Active tab: tinted fill + accent border and underline instead of a solid
+    // accent slab; reads as selected without glaring on the small panel.
+    if (active) {
+      hardBox(c, tabs[i].x, y, tabs[i].w, h, theme::SURFACE2, theme::ACCENT, true, 3);
+      c.fillRect(tabs[i].x + 2, y + h - 9, tabs[i].w - 4, 4, theme::ACCENT);
+    } else {
+      hardBox(c, tabs[i].x, y, tabs[i].w, h, theme::SURFACE, theme::BORDER, true, 3);
+    }
     std::string lbl = tabs[i].label;
     textCenter(c, faceFor(lbl), 24, tabs[i].x + 2, y + 2, tabs[i].w - 4, h - 4,
-               active ? theme::ON_ACCENT : theme::TEXT_DIM, lbl);
+               active ? theme::ACCENT : theme::TEXT_DIM, lbl);
   }
   // theme chip (tap or SELECT to cycle pink -> blue -> black)
   int tx = 302, tw = 116;
