@@ -7,6 +7,7 @@
 
 #include "canvas.h"
 #include "model.h"
+#include "ui_kit.h"
 
 namespace bd {
 
@@ -38,15 +39,13 @@ class App {
   void drawBottom(Canvas& c, const State& st, double now, double epochNow);
   void drawOverview(Canvas& c, const State& st, double epochNow);
   void drawConnection(Canvas& c, const State& st, double now, double epochNow);
-  void drawCardHeader(Canvas& c, int x, int y, int w, int kind, const std::string& title,
+  void drawCardHeader(Canvas& c, int x, int y, int w, ui::Icon kind, const std::string& title,
                       const std::string& sub, Color accent, const std::string& chip, bool chipOk);
-  void drawGaugeCard(Canvas& c, int x, int y, int w, int h, int kind, const std::string& title,
+  void drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind, const std::string& title,
                      const std::string& sub, Color accent, bool hasPct, double pct,
                      const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
   void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist, Color color);
-  void drawIcon(Canvas& c, int kind, int cx, int cy, Color color);
   void drawFooter(Canvas& c, const State& st);
-  void drawRadar(Canvas& c, int cx, int cy, double now, Color accent);
   void paintBackground(Canvas& c);
   void drawBrightnessOsd(Canvas& c, double now);
   double now_;

@@ -4,7 +4,7 @@
 
 **BananaOS 双屏电脑副驾** —— 让 RG DS Plus / RG DS 掌机变成电脑的第二块屏幕：上屏是像素大时钟 + QQ / 微信 / Discord 消息镜像，下屏是电脑实时状态面板（CPU、内存、GPU、网络、系统）。同一 Wi-Fi 局域网直连，无需路由器端口映射、无需登录账号，断网也能继续当时钟用。
 
-界面采用**直角像素网格风格**：40px 页边距、统一内容宽 944px、2px 描边、4px 硬阴影、0 圆角，卡片 / 按钮 / 页签全部横平竖直对齐，字号整体放大（最小 20px，正文 22–24px，标题 30–38px），小屏上也能看清。界面支持**中文 / English 双语**，随系统默认语言自动切换（掌机读 BananaOS `/data/banana/settings.conf` 的 `language`，电脑端读 Windows 显示语言；也可用 `BANANADECK_LANG=zh|en` 强制指定）。内置 **粉色（默认）/ 蓝色 / 黑色** 三套主题：粉色、蓝色取自机身配色，黑色为 **EVA 初号机配色**（深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄 `#F4A81B` 文字），可随时在掌机上切换（`SELECT` 键或触摸下屏底部主题按钮，自动记忆，Pixelify Sans + 缝合像素中文字体），和系统菜单放在一起毫无违和感。
+界面采用**直角像素网格风格**：40px 页边距、944px 内容宽、12 栏（64 + 16 栏沟）、2px 描边、2px 硬阴影（0 / 2 两档）、0 圆角，卡片 / 按钮 / 页签全部横平竖直对齐；字号按角色统一（18–24px 正文与标注，28–40px 标题），小屏上也能看清。界面支持**中文 / English 双语**，随系统默认语言自动切换（掌机读 BananaOS `/data/banana/settings.conf` 的 `language`，电脑端读 Windows 显示语言；也可用 `BANANADECK_LANG=zh|en` 强制指定）。内置 **粉色（默认）/ 蓝色 / 黑色** 三套主题：粉色、蓝色取自机身配色，黑色为 **EVA 初号机配色**（深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄 `#F4A81B` 文字），可随时在掌机上切换（`SELECT` 键或触摸下屏底部主题按钮，自动记忆，Pixelify Sans + 缝合像素中文字体），和系统菜单放在一起毫无违和感。
 
 ![BananaDeck 上下屏总览](docs/screenshots/preview.png)
 
@@ -24,15 +24,15 @@
 
 **上屏（1024×768）**
 
-- 像素大时钟 `HH:MM` + 秒数、`M月D日 星期X`，完全本地走时，和电脑断线也照常显示
-- QQ / 微信 / Discord 消息卡片：应用色方标（QQ 蓝、微信 绿、Discord 靛紫）、标题、正文 2 行截断、相对时间；新消息到达时卡片描边闪烁 + 未读汇总（`QQ n · 微信 m · Discord k`）
+- 像素大时钟 `HH:MM`、`M月D日 星期X`，完全本地走时，和电脑断线也照常显示
+- QQ / 微信 / Discord 消息卡片：应用色方标（QQ 蓝、微信 绿、Discord 靛紫）、标题、正文单行省略、相对时间；新消息到达时卡片描边闪烁 + 未读汇总（`QQ n · 微信 m · Discord k`）
 - 最多同时展示最近 3 条，`Y` 键一键清空（同时通知电脑端清空队列）
-- 右上角连接状态标签：`已连接 · 主机名` / `需要配对码` / `正在寻找电脑…`；旁边是**掌机电量标签**（电池图标 + 百分比，充电 / 充满显示绿色并标注「充电中 / 已充满」，≤15% 变红）
+- 右上角只有一个状态标签：`已连接` / `需要配对码` / `正在寻找电脑…`（主机名移到概览页的 host chip）；旁边是**掌机电量标签**（电池图标 + 百分比，充电 / 充满显示绿色并标注「充电中 / 已充满」，≤15% 变红）
 
 **下屏（1024×768）**
 
-- **概览页**：CPU / 内存 / GPU 三张环形仪表卡（CPU 温度与频率、内存可用与总量、显卡温度与显存占用），网络卡（下载 / 上传速率 + 60 秒双色 sparkline），系统卡（前台窗口、开机时长、系统版本、**掌机电量**，直接读取 `/sys/class/power_supply`）
-- **连接页**：未连接时是雷达 / 发现列表 + 三步接入指引；已连接时显示电脑信息与「自动发现 / 消息镜像」说明。**未连接与已连接两种状态都带 Releases 二维码卡片**（`https://github.com/acggxx/BananaDeck/releases/`），手机扫码即可下载电脑端
+- **概览页**：CPU / 内存 / GPU 三张环形仪表卡（CPU 温度与频率、内存可用与总量、显卡温度与显存占用），网络卡（下载 / 上传速率 + 60 秒双色 sparkline），系统卡（前台窗口、开机时长、**掌机电量**，直接读取 `/sys/class/power_supply`）
+- **连接页**：未连接时是发现列表 + 三步接入指引；已连接时显示电脑信息（协议 / 刷新 / 自动发现 chips）与「自动发现 / 消息镜像」说明。**未连接与已连接两种状态都带 Releases 二维码卡片**（`https://github.com/acggxx/BananaDeck/releases/`），手机扫码即可下载电脑端
 - 底部「概览 / 连接」直角按钮与主题按钮，支持触摸点击切换；`SELECT` 键循环切换主题（粉色 → 蓝色 → 黑色），写入 `/data/BananaDeck/theme.txt`，重启保持
 - 三套主题：**粉色**（默认，珊瑚粉：整屏浅珊瑚粉背景 `#F3CEC9` + 深棕文字 + 砖红强调色 `#A5413D`）、**蓝色**（金属蓝：靛蓝底 + 皇家蓝 `#6E86FF`）、**黑色**（**EVA 初号机配色**：深紫黑底 `#07050D` + 紫色描边 `#7B3FD8` + 荧光绿强调 `#B6FF3A` + 琥珀黄文字 `#F4A81B` / 次级 `#DB9A1B`）；QQ 蓝 / 微信绿 / Discord 靛紫应用标识保留品牌色
 - **中英文自适应**：掌机读取 `/data/banana/settings.conf` 的 `language` 与 `LANG` 环境变量，中文环境显示中文，其余显示英文；`BANANADECK_LANG=zh|en` 可强制覆盖
@@ -52,7 +52,7 @@
 - 纯 C++17 原生应用，静态链接（musl），Zig 交叉编译，单文件约 9.4 MB，不依赖 SDL / GTK / Python
 - 直接通过 DRM/KMS dumb buffer 驱动 `DSI-2`（上屏）和 `DSI-1`（下屏），软件 RGBA 画布 1024×1536 一次合成再裁切上屏
 - **RG DS 自适应**：同一份程序同时支持 RG DS Plus（1024×768 双屏）与 RG DS（640×480 双屏，4 英寸 IPS）。启动时从 KMS 读取两块 DSI 面板的真实分辨率，逻辑布局仍按 1024×768 绘制，输出时若不是 1024×768 则按面积平均缩放到实际面板分辨率（640×480 正好 5/8）；触摸输入按 raw 范围自动映射回 1024×768 逻辑坐标，按键、触摸、主题切换与电脑端协议完全一致，不需要另装版本
-- 自绘 TrueType 文字（stb_truetype，按码点回退中英文字体），直角卡片（2px 描边 + 4px 硬阴影）、环形仪表、像素风图标全部程序绘制；中文自动做标点避头尾换行，英文按单词断行
+- 自绘 TrueType 文字（stb_truetype，按码点回退中英文字体），直角卡片（2px 描边 + 2px 硬阴影）、环形仪表、像素风图标全部程序绘制；中文自动做标点避头尾换行，英文按单词断行
 - 内置纯 C++ QR 码编码器（字节模式、纠错级别 M、1–6 版本自动、8 掩码择优），无外部依赖；连接与设置页二维码即由它现场生成
 - 运行时可切换三套配色主题（粉色 / 蓝色 / EVA 初号机配色），背景缓存即时重建
 - 纯色平面背景缓存 + 按行扫描光栅化，实测绘制约 65 ms/帧，稳定 ~12 fps
@@ -142,6 +142,7 @@ BananaDeck/
 │   │   ├── main_device.cpp   设备入口：显示、输入、主循环、--probe / --dump、语言检测
 │   │   ├── main_host.cpp     Windows 宿主渲染器：生成 top/bottom/preview/connect/settings 截图（--lang zh|en）
 │   │   ├── app.cpp/.h        UI：上屏时钟 + 消息，下屏概览 / 连接页，背景缓存
+│   │   ├── ui_kit.cpp/.h     共享 UI 组件：Surface / Chip / Button / IconTile / Footer 等
 │   │   ├── canvas.cpp/.h     软件 RGBA 画布 + stb_truetype 文字 + 形状/环形/折线 + 中英换行
 │   │   ├── qrcode.cpp/.h     纯 C++ QR 码编码器（字节模式 / 纠错 M / 自动掩码）
 │   │   ├── i18n.h            中英文切换与系统语言检测
@@ -204,13 +205,13 @@ BananaDeck/
 # 掌机端（ARM64 静态 ELF）
 zig c++ -std=c++17 -O2 -target aarch64-linux-musl -static \
   -I device/src -I device/third_party \
-  device/src/main_device.cpp device/src/app.cpp device/src/canvas.cpp \
+  device/src/main_device.cpp device/src/app.cpp device/src/ui_kit.cpp device/src/canvas.cpp \
   device/src/drm.cpp device/src/input.cpp device/src/net.cpp device/src/qrcode.cpp \
   -o build/bananadeck-arm
 
 # Windows 宿主渲染器（生成效果图，--lang 可出英文版）
 zig c++ -std=c++17 -O2 -I device/src -I device/third_party \
-  device/src/main_host.cpp device/src/app.cpp device/src/canvas.cpp device/src/qrcode.cpp \
+  device/src/main_host.cpp device/src/app.cpp device/src/ui_kit.cpp device/src/canvas.cpp device/src/qrcode.cpp \
   -o build/bananadeck_host.exe
 ./build/bananadeck_host.exe --fonts device/assets/fonts --out build/shots_fusion --lang zh
 

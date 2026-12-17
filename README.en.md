@@ -4,7 +4,7 @@
 
 **Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / WeChat / Discord notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
-The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content width, 2px outlines, 4px hard shadows, square corners (0 radius), cards / buttons / tabs all aligned to the same straight grid, and large type (20px minimum, 22–24px body, 30–38px headings). The whole UI is **bilingual (Chinese / English)** and follows the system language automatically (the handheld reads `language` from BananaOS `/data/banana/settings.conf`, the PC agent reads the Windows display language; `BANANADECK_LANG=zh|en` overrides). It ships with three built-in themes: **Pink (default) / Blue / Black** — Pink and Blue follow the handheld body colors, while Black is an **EVA Unit-01 palette** (deep purple-black background + purple outlines + neon-green accent + amber `#F4A81B` text). Switch anytime on the handheld (`SELECT` or the theme button at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it blends right in with the system menu.
+The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content width in a 12-column grid (64 + 16 gutter), 2px outlines, 2px hard shadows (0 / 2), square corners (0 radius), cards / buttons / tabs all aligned to the same straight grid, and role-based type (18–24px body / labels, 28–40px headings). The whole UI is **bilingual (Chinese / English)** and follows the system language automatically (the handheld reads `language` from BananaOS `/data/banana/settings.conf`, the PC agent reads the Windows display language; `BANANADECK_LANG=zh|en` overrides). It ships with three built-in themes: **Pink (default) / Blue / Black** — Pink and Blue follow the handheld body colors, while Black is an **EVA Unit-01 palette** (deep purple-black background + purple outlines + neon-green accent + amber `#F4A81B` text). Switch anytime on the handheld (`SELECT` or the theme button at the bottom of the lower screen; the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font) — it blends right in with the system menu.
 
 ![BananaDeck top and bottom screens](docs/screenshots/preview-en.png)
 
@@ -24,15 +24,15 @@ The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content widt
 
 **Top screen (1024×768)**
 
-- Big pixel clock `HH:MM` with seconds and `Month Day, Weekday` — completely local, so it keeps running even when the PC is disconnected
-- QQ / WeChat / Discord notification cards: app-colored square badge (QQ blue, WeChat green, Discord indigo), title, body truncated to 2 lines, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · WeChat m · Discord k`)
+- Big pixel clock `HH:MM` and `Month Day, Weekday` — completely local, so it keeps running even when the PC is disconnected
+- QQ / WeChat / Discord notification cards: app-colored square badge (QQ blue, WeChat green, Discord indigo), title, single-line truncated body, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · WeChat m · Discord k`)
 - Shows up to 3 of the latest messages; press `Y` to clear them all (and tell the PC agent to clear its queue too)
-- Top-right connection tag: `Connected · hostname` / `Pairing code required` / `Searching for PC…`; next to it is the **handheld battery tag** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
+- Top-right has a single status tag: `Connected` / `Pairing code required` / `Searching for PC…` (the hostname moves to the host chip in Overview); next to it is the **handheld battery tag** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
 
 **Bottom screen (1024×768)**
 
-- **Overview page**: three ring-gauge cards for CPU / memory / GPU (CPU temperature & frequency, memory available & total, GPU temperature & VRAM usage), a network card (download / upload rates + 60-second dual-color sparkline), and a system card (foreground window, uptime, OS version, **handheld battery** read directly from `/sys/class/power_supply`)
-- **Connection page**: when disconnected, a radar popup + discovered-PC list + three-step setup guide; when connected, PC info and notes on "auto discovery / message mirroring". **Both states carry a Releases QR card** (`https://github.com/acggxx/BananaDeck/releases/`) — scan it with a phone to download the PC side
+- **Overview page**: three ring-gauge cards for CPU / memory / GPU (CPU temperature & frequency, memory available & total, GPU temperature & VRAM usage), a network card (download / upload rates + 60-second dual-color sparkline), and a system card (foreground window, uptime, **handheld battery** read directly from `/sys/class/power_supply`)
+- **Connection page**: when disconnected, a discovered-PC list + three-step setup guide; when connected, PC info (protocol / refresh / auto-discovery chips) and notes on "auto discovery / message mirroring". **Both states carry a Releases QR card** (`https://github.com/acggxx/BananaDeck/releases/`) — scan it with a phone to download the PC side
 - Bottom "Overview / Connect" rectangular tabs and the theme button are touch-enabled; `SELECT` cycles themes (Pink → Blue → Black) and saves to `/data/BananaDeck/theme.txt`, persisted across restarts
 - Three themes: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#6E86FF`), **Black** (**EVA Unit-01 palette**: deep purple-black `#07050D` + purple outlines `#7B3FD8` + neon-green accent `#B6FF3A` + amber text `#F4A81B` / dim `#DB9A1B`); QQ blue / WeChat green / Discord indigo app badges keep their brand colors
 - **Bilingual UI**: the handheld reads `language` from `/data/banana/settings.conf` plus `LANG` env vars — Chinese locale shows Chinese, everything else shows English; `BANANADECK_LANG=zh|en` forces a choice
@@ -52,7 +52,7 @@ The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content widt
 - Pure C++17 native app, statically linked (musl), cross-compiled with Zig, a single ~9.4 MB binary with no SDL / GTK / Python dependency
 - Drives `DSI-2` (top screen) and `DSI-1` (bottom screen) directly through DRM/KMS dumb buffers; a 1024×1536 software RGBA canvas is composed once and then split per screen
 - **RG DS auto-adaptation**: the same binary supports both the RG DS Plus (two 1024×768 panels) and the RG DS (two 640×480 4-inch IPS panels). At startup it reads the real resolution of both DSI panels from KMS; the logical layout is still drawn at 1024×768, and if a panel is not 1024×768 the frame is area-averaged down to the actual panel resolution (640×480 is exactly 5/8). Touch input is normalized from the raw coordinate range back to 1024×768 logical coordinates, and buttons, touch, theme switching and the PC protocol are identical — no separate build needed
-- Draws TrueType text itself (stb_truetype, per-codepoint fallback between Latin and CJK fonts); square cards (2px outline + 4px hard shadow), ring gauges and pixel-style icons are all rendered procedurally; CJK wrapping applies basic kinsoku (no leading punctuation) and English wraps on word boundaries
+- Draws TrueType text itself (stb_truetype, per-codepoint fallback between Latin and CJK fonts); square cards (2px outline + 2px hard shadow), ring gauges and pixel-style icons are all rendered procedurally; CJK wrapping applies basic kinsoku (no leading punctuation) and English wraps on word boundaries
 - Built-in pure C++ QR encoder (byte mode, ECC level M, versions 1–6, picks the best of 8 masks) with no external dependencies; the connection page QR is generated on the fly
 - Three color themes switchable at runtime (Pink / Blue / EVA Unit-01), with the background cache rebuilt immediately
 - Flat background cache + scanline rasterization; measured ~65 ms/frame, a steady ~12 fps
@@ -142,6 +142,7 @@ BananaDeck/
 │   │   ├── main_device.cpp   Device entry: display, input, main loop, --probe / --dump, language detection
 │   │   ├── main_host.cpp     Windows host renderer: generates top/bottom/preview/connect/settings screenshots (--lang zh|en)
 │   │   ├── app.cpp/.h        UI: top clock + messages, bottom overview / connection page, background cache
+│   │   ├── ui_kit.cpp/.h     Shared UI kit: Surface / Chip / Button / IconTile / Footer etc.
 │   │   ├── canvas.cpp/.h     Software RGBA canvas + stb_truetype text + shapes/rings/polylines + CJK/Latin wrapping
 │   │   ├── qrcode.cpp/.h     Pure C++ QR encoder (byte mode / ECC M / auto mask)
 │   │   ├── i18n.h            Chinese/English switching and system language detection
@@ -204,13 +205,13 @@ Requires [Zig](https://ziglang.org/) (bundles clang and the musl cross toolchain
 # Handheld (ARM64 static ELF)
 zig c++ -std=c++17 -O2 -target aarch64-linux-musl -static \
   -I device/src -I device/third_party \
-  device/src/main_device.cpp device/src/app.cpp device/src/canvas.cpp \
+  device/src/main_device.cpp device/src/app.cpp device/src/ui_kit.cpp device/src/canvas.cpp \
   device/src/drm.cpp device/src/input.cpp device/src/net.cpp device/src/qrcode.cpp \
   -o build/bananadeck-arm
 
 # Windows host renderer (generates screenshots; --lang en for the English set)
 zig c++ -std=c++17 -O2 -I device/src -I device/third_party \
-  device/src/main_host.cpp device/src/app.cpp device/src/canvas.cpp device/src/qrcode.cpp \
+  device/src/main_host.cpp device/src/app.cpp device/src/ui_kit.cpp device/src/canvas.cpp device/src/qrcode.cpp \
   -o build/bananadeck_host.exe
 ./build/bananadeck_host.exe --fonts device/assets/fonts --out build/shots_fusion --lang en
 

@@ -287,12 +287,13 @@ int main(int argc, char** argv) {
       cycleTheme();
     }
     if (in.tap) {
-      // Footer tabs live at local bottom y 688..744; theme chip at x 302..418.
+      // Footer controls live at local bottom y 684..744 (120 wide, gap 8):
+      // Overview x 40..160, Connect x 168..288, Theme x 296..416.
       logf("tap %.0f,%.0f", in.tapX, in.tapY);
       if (in.tapY >= 680 && in.tapY <= 752) {
         if (in.tapX >= 40 && in.tapX <= 160) { if (app.page != 0) logf("tap: page -> 0"); app.page = 0; }
-        else if (in.tapX >= 170 && in.tapX <= 290) { if (app.page != 1) logf("tap: page -> 1"); app.page = 1; }
-        else if (in.tapX >= 302 && in.tapX <= 418) { cycleTheme(); }
+        else if (in.tapX >= 168 && in.tapX <= 288) { if (app.page != 1) logf("tap: page -> 1"); app.page = 1; }
+        else if (in.tapX >= 296 && in.tapX <= 416) { cycleTheme(); }
       }
     }
     if (app.page != page) {

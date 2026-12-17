@@ -1,0 +1,1444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BananaDeck · 组件与版式审阅 v0.3</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body data-review-theme="pink" id="top">
+
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l4 2.4"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M8 3v3M12 3v3M16 3v3M8 18v3M12 18v3M16 18v3M3 8h3M3 12h3M3 16h3M18 8h3M18 12h3M18 16h3"/></symbol>
+  <symbol id="i-mem" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="11"/><path d="M7 9h3v5H7zM11 9h3v5h-3zM15 9h2v5h-2zM6 20v-3M10 20v-3M14 20v-3M18 20v-3"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="12" r="2.8"/><path d="M14 9h4M14 12h4M14 15h4M6 22v-3M18 22v-3"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9c5-5 13-5 18 0M6.5 12.5c3.2-3.2 7.8-3.2 11 0M9.5 16c1.5-1.5 3.5-1.5 5 0"/><circle cx="12" cy="19" r="1.2" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12"/><path d="M12 16v5M8 21h8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M3 4h12v8H8l-3 3V4z"/><path d="M8 10h13v8h-2v3l-3-3H8z"/></symbol>
+</svg>
+
+<header class="rev-hero">
+  <div class="rev-wrap">
+    <div class="rev-kicker">BananaDeck / UI system review / v0.3</div>
+    <div class="rev-hero-side"><strong>02</strong>COMPONENTS<br>＋ LAYOUT SPEC</div>
+    <h1>组件，<br>与<em>版式</em>。</h1>
+    <p class="rev-lede">第二稿：把界面拆成 <b>25 个可单独审阅的部件</b>，再给出上屏与下屏的排版约束。2026-12-17 这份 v0.3 规范已确认并写入 <code>device/src</code>；本页保留评审时的样张和尺寸，下面所有「需要你拍板」都是历史记录。</p>
+    <p class="rev-lede"><strong>v0.4 微调（2026-12-18）：</strong>上屏移除 Y 清消息提示，连接摘要卡底边与最后一条通知齐平；连接页设备卡高 160 并让图标与文字整体垂直居中，下面三张卡拉高到 382。本页是 v0.3 规格的历史记录；最新实际渲染见 <a href="../index.html">主审阅台</a>。</p>
+    <div class="rev-meta">
+      <span class="rev-tag"><span class="rev-dot"></span><b>已采纳并实现 · 2026-12-17</b></span>
+      <span class="rev-tag">基线 <b>main @ 7340613</b></span>
+      <span class="rev-tag">逻辑屏 <b>1024 × 768</b></span>
+      <span class="rev-tag">间距基数 <b>4px</b></span>
+      <span class="rev-tag">字体 <b>Pixelify Sans + Fusion Pixel</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="rev-toolbar" aria-label="审阅导航">
+  <div class="rev-wrap">
+    <a class="rev-brandmini" href="#top">BananaDeck <span>/ components</span></a>
+    <div class="rev-nav">
+      <a href="#foundations">01 基础约定</a>
+      <a href="#components">02 组件</a>
+      <a href="#layout-top">03 上屏</a>
+      <a href="#layout-bottom">04 下屏</a>
+      <a href="#spacing">05 间距</a>
+      <a href="#review">怎么审</a>
+    </div>
+    <div class="rev-themes" role="group" aria-label="切换样张配色">
+      <span class="rev-themes-label">样张配色</span>
+      <button type="button" data-set-theme="pink" aria-pressed="true"><span class="rev-swatch" style="background:#f3cec9;border-color:#4a2b2c"></span>粉</button>
+      <button type="button" data-set-theme="blue" aria-pressed="false"><span class="rev-swatch" style="background:#080b1a;border-color:#6e86ff"></span>蓝</button>
+      <button type="button" data-set-theme="black" aria-pressed="false"><span class="rev-swatch" style="background:#07050d;border-color:#b6ff3a"></span>黑</button>
+    </div>
+  </div>
+</nav>
+
+<main class="rev-wrap">
+
+<!-- ============================================================ 01 -->
+<section class="rev-section" id="foundations">
+  <div class="sec-head">
+    <div class="rev-num">01</div>
+    <div>
+      <h2>先定三个不变式，再开始看组件。</h2>
+      <p>组件只是把同一个规则反复用。这份提案先把边界、留白和尺寸约束说死，后面每一个样张都能回溯到这三条。</p>
+    </div>
+  </div>
+
+  <div class="rule-grid">
+    <div class="rule-card">
+      <div class="rule-k">RULE 01 / CONTENT INSET</div>
+      <h3>一个框，只给一档内边距。</h3>
+      <p>容器类框默认只给一档 <strong>16</strong>。内边距从边框内沿量到 line box（文字行盒），不是量到笔画的墨迹；顶部 4px 的装饰色条不算进内容。Chip、键帽、图标块这类固定形制的微型控件保留专用小档（见 B02 / B03 / B05）。</p>
+      <div class="rule-formula">默认： T = L = B = R = 16<br>左对齐也补齐右侧 16；不缩某一侧来“挤进去”。</div>
+      <div class="pad-demos" aria-hidden="true">
+        <div class="pad-demo">
+          <div class="pad-box"><div class="pad-inner">左对齐<br>16 / 16<br>16 / 16</div></div>
+          <small>左对齐也把右侧补齐 16；放不下就换行，而不是缩 padding。</small>
+        </div>
+        <div class="pad-demo">
+          <div class="pad-box"><div class="pad-inner center">居中<br>16 / 16<br>16 / 16</div></div>
+          <small>四个边同值。内容不足时由 flex 分配剩余，不再塞例外。</small>
+        </div>
+      </div>
+    </div>
+    <div class="rule-card">
+      <div class="rule-k">RULE 02 / GAP OWNS SPACE</div>
+      <h3>间距归父级，子级不写 margin。</h3>
+      <p>组件自身永远 <code>margin: 0</code>。相邻关系由版式容器统一设 <code>gap</code>；这样移动、复用或换页面时，不会偷偷带一块多余的空。</p>
+      <div class="rule-formula">parent gap → 16<br>child margin → 0</div>
+      <ul>
+        <li>布局槽位：<b>16</b>；重复列表：<b>12</b>；同一行的小件：<b>8</b>。</li>
+        <li>阴影是装饰，不占布局间距；测量时看边框外沿。</li>
+        <li>禁止把“这卡片靠左一点”做成局部负 margin。</li>
+      </ul>
+    </div>
+    <div class="rule-card">
+      <div class="rule-k">RULE 03 / TOKEN ONLY</div>
+      <h3>尺寸只从八级刻度里取。</h3>
+      <p>页边距和 gap 从同一组刻度取：<span class="kbd-inline">4 · 8 · 12 · 16 · 20 · 24 · 32 · 40</span>。容器内边距默认固定 <strong>16</strong>；Chip、键帽和图标块等微型控件用各自固定的小档（B02/B03/B05），不参与容器内边距选择。</p>
+      <div class="rule-formula">4 → 8 → 12 → 16 → 20 → 24 → 32 → 40</div>
+      <ul>
+        <li>文字行高按语义角色给，而不是按当前文案改。</li>
+        <li>图标块 = glyph + 2×边框 + 2×8 内边距；常用三档都能整除 4。</li>
+        <li>这一轮的色值不改。只先把颜色名改成“角色”，方便下一轮接新配色。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foundation-grid">
+    <div class="panel">
+      <h3>间距刻度 <span>SPACING / 4px base</span></h3>
+      <div class="spacing-ladder">
+        <code>4</code><div class="spacing-bar" style="width:12px"></div><span class="spacer-label">inline 微隙</span>
+        <code>8</code><div class="spacing-bar" style="width:24px"></div><span class="spacer-label">icon ↔ text</span>
+        <code>12</code><div class="spacing-bar" style="width:36px"></div><span class="spacer-label">列表项</span>
+        <code>16</code><div class="spacing-bar" style="width:52px"></div><span class="spacer-label">默认 padding / gap</span>
+        <code>20</code><div class="spacing-bar" style="width:68px"></div><span class="spacer-label">步骤前间距</span>
+        <code>24</code><div class="spacing-bar" style="width:86px"></div><span class="spacer-label">上下安全边</span>
+        <code>32</code><div class="spacing-bar" style="width:118px"></div><span class="spacer-label">留白组</span>
+        <code>40</code><div class="spacing-bar" style="width:154px"></div><span class="spacer-label">页面边距</span>
+      </div>
+      <p class="panel-note">没有 6 / 10 / 14 / 18。需要呼吸感时，选下一档，而不是制造半档。</p>
+    </div>
+
+    <div class="panel">
+      <h3>文字角色 <span>TYPE / 语义优先</span></h3>
+      <table class="type-table">
+        <thead><tr><th>ONE ROLE</th><th>SPECIMEN</th><th>SIZE / LINE</th></tr></thead>
+        <tbody>
+          <tr><td>h1</td><td><span class="t-h1">电脑状态</span><div class="role-cell"><span class="swatchless">H01 / PageHeader</span>页面标题；40px</div></td><td>40 / 44</td></tr>
+          <tr><td>h2</td><td><span class="t-h2">本地时间</span><div class="role-cell"><span class="swatchless">B07 / SectionHeading</span>栏目标题、卡标题；32px</div></td><td>32 / 32</td></tr>
+          <tr><td>h3</td><td><span class="t-h3">开黑小队（4）</span><div class="role-cell"><span class="swatchless">N02 / Card title</span>通知、空态、二维码标题；28px</div></td><td>28 / 32</td></tr>
+          <tr><td>value</td><td><span class="t-value">1.25 MB/s</span><div class="role-cell"><span class="swatchless">D04 / Numeric</span>网络速率；34px</div></td><td>34 / 40</td></tr>
+          <tr><td>body</td><td><span class="t-body">电脑已运行 3 小时 12 分</span><div class="role-cell"><span class="swatchless">BODY</span>正文；22px</div></td><td>22 / 30</td></tr>
+          <tr><td>label</td><td><span class="t-label">当前占用 · 温度</span><div class="role-cell"><span class="swatchless">LABEL</span>次级字段；20px</div></td><td>20 / 24</td></tr>
+          <tr><td>caption</td><td><span class="t-cap">4 分钟前</span><div class="role-cell"><span class="swatchless">CAPTION</span>时间、脚注；18px</div></td><td>18 / 24</td></tr>
+        </tbody>
+      </table>
+      <p class="panel-note">字体声明：<code>"Pixelify Sans", "Fusion Pixel", monospace</code>。拉丁优先 Pixelify，中文自动回退到 Fusion；不再按整条字符串的内容挑字体。时钟另有一个 display 角色：<code>206/206</code>。</p>
+    </div>
+
+    <div class="panel">
+      <h3>图标块 <span>ICON TILE / 8px inset</span></h3>
+      <div class="bd" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;padding:18px">
+        <figure style="margin:0;text-align:center"><span class="bd-tile" style="--tile:44px;--glyph:24px"><svg class="glyph"><use href="#i-mem"/></svg></span><figcaption class="demo-label">24 / 44</figcaption></figure>
+        <figure style="margin:0;text-align:center"><span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-gpu"/></svg></span><figcaption class="demo-label">32 / 52</figcaption></figure>
+        <figure style="margin:0;text-align:center"><span class="bd-tile" style="--tile:84px;--glyph:64px"><svg class="glyph"><use href="#i-monitor"/></svg></span><figcaption class="demo-label">64 / 84</figcaption></figure>
+      </div>
+      <div class="icon-size-legend">
+        <span><b>tile = glyph + 20</b>：边框 2×2 + 内边距 8×2</span>
+        <span><b>裸图标</b> 48（空态）；C02 另有 96 / 116 大档</span>
+      </div>
+      <p class="panel-note">所有 tile 的四边内边距都一样：8。图标在块里居中；颜色默认 <code>accent</code>，语义卡用各自色。不再往 tile 里加不同底纹。</p>
+    </div>
+
+    <div class="panel">
+      <h3>颜色角色 <span>COLOUR / 现有 3 套原值</span></h3>
+      <div class="bd" style="padding:16px">
+        <div class="token-swatches">
+          <div class="token-swatch"><div class="chip" style="background:var(--bg)"></div><small>BG</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--surface)"></div><small>SURFACE</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--surface2)"></div><small>SURFACE2</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--surface3)"></div><small>SURFACE3</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--text)"></div><small>TEXT</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--text-dim)"></div><small>TEXT_DIM</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--text-faint)"></div><small>TEXT_FAINT</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--accent)"></div><small>ACCENT</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--accent-soft)"></div><small>ACCENT_SOFT</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--line)"></div><small>LINE</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--border)"></div><small>BORDER</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--ok)"></div><small>OK</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--warn)"></div><small>WARN</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--err)"></div><small>ERR</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--blue)"></div><small>BLUE</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--qq)"></div><small>QQ</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--wechat)"></div><small>WECHAT</small></div>
+          <div class="token-swatch"><div class="chip" style="background:var(--discord)"></div><small>DISCORD</small></div>
+        </div>
+      </div>
+      <p class="panel-note">三套原值照搬 <code>util.h</code>，本轮不重定色。切换顶部配色可以看每个样张在粉 / 蓝 / 黑下的关系。等新配色参考来后，直接扩这三块变量。硬编码例外：二维码永远是纯黑白。</p>
+    </div>
+  </div>
+</section>
+<!-- ============================================================ 02 -->
+<section class="rev-section" id="components">
+  <div class="sec-head">
+    <div class="rev-num">02</div>
+    <div>
+      <h2>25 个组件，逐个过。</h2>
+      <p>每个都按“长什么样 → 尺寸 / 内边距 / 间距 → 需要你拍板的决定”写。编号是给意见用的，例如直接说「B02：tile 还想再大一点」。<b>这里是 v0.3 方案</b>，按上一轮批注修订。</p>
+    </div>
+  </div>
+
+  <nav class="comp-index" aria-label="组件索引">
+    <a href="#b01-surface"><b>B01</b> Surface</a><a href="#b02-icontile"><b>B02</b> IconTile</a><a href="#b03-chip"><b>B03</b> Chip</a><a href="#b04-button"><b>B04</b> Button</a><a href="#b05-keyhint"><b>B05</b> KeyHint</a><a href="#b06-headchip"><b>B06</b> HeaderChip</a><a href="#b07-sectionheading"><b>B07</b> SectionHeading</a>
+    <a href="#h01-pageheader"><b>H01</b> PageHeader</a><a href="#h02-brandheader"><b>H02</b> BrandHeader</a><a href="#h03-heroclock"><b>H03</b> HeroClock</a>
+    <a href="#n01-appbadge"><b>N01</b> AppBadge</a><a href="#n02-notificationcard"><b>N02</b> NotificationCard</a><a href="#n03-emptystate"><b>N03</b> EmptyState</a>
+    <a href="#d01-gaugering"><b>D01</b> GaugeRing</a><a href="#d02-inforow"><b>D02</b> InfoRow</a><a href="#d03-metriccard"><b>D03</b> MetricCard</a><a href="#d04-networkcard"><b>D04</b> NetworkCard</a><a href="#d05-systemcard"><b>D05</b> SystemCard</a>
+    <a href="#c01-connectionsummarycard"><b>C01</b> ConnectionSummaryCard</a><a href="#c02-deviceinfocard"><b>C02</b> DeviceInfoCard</a><a href="#c03-featurecard"><b>C03</b> FeatureCard</a><a href="#c04-qrcard"><b>C04</b> QRCard</a><a href="#c05-connectionsetupcard"><b>C05</b> ConnectionSetupCard</a>
+    <a href="#o01-brightnessosd"><b>O01</b> BrightnessOSD</a><a href="#o02-footerbar"><b>O02</b> FooterBar</a>
+  </nav>
+
+  <!-- B01 -->
+  <article class="comp" id="b01-surface">
+    <div class="comp-head">
+      <div class="comp-id">B01</div>
+      <div class="comp-title"><h3>Surface <span>表面 / 容器</span></h3><p>所有卡片、控件、壳的底。圆角为 0，阴影统一两档；顶部 4px 色条是装饰，不是 padding。</p></div>
+      <div class="comp-use">ELEVATION / 0 · 2<br>2px border</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="spec-surface-demo">
+          <div class="bd-surface raised accented surf"><div class="t">Raised</div><div class="s">卡片 · shadow 2</div></div>
+          <div class="bd-surface control surf"><div class="t">Control</div><div class="s">控件 · shadow 2</div></div>
+          <div class="bd-surface flat surf"><div class="t">Flat</div><div class="s">扁平 · no shadow</div></div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>结构</dt><dd><strong>2px 边框</strong>；可选 <code>::before</code> 顶部 4px 高亮，左侧 2px、右侧 2px，在边框内。</dd>
+          <dt>阴影</dt><dd><strong>raised 2 / control 2 / flat 0</strong>，方向永远右下，无模糊。</dd>
+          <dt>圆角</dt><dd>0。像素风先一致，不加 4 / 6 / 8 的灰度。</dd>
+          <dt>内边距</dt><dd>容器默认 <strong>16</strong> 四边，同一个框只给这一档；色条不占内距。微型控件（Chip / 键帽 / 图标块）保留自己的固定小档。</dd>
+          <dt>使用</dt><dd>卡片与按钮都复用此盒；父子只设 gap，不给 surface 加 margin。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>所有阴影统一为 <b>0 / 2</b> 两档；其中卡片与控件都只用 <b>2</b>，扁平元素用 0。所有卡片共用 2px 边框，色条从卡片边内 2px 开始、不占 padding。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B02 -->
+  <article class="comp" id="b02-icontile">
+    <div class="comp-head">
+      <div class="comp-id">B02</div>
+      <div class="comp-title"><h3>IconTile <span>图标块</span></h3><p>方形块 + 单个居中的线性图标。tile 的尺寸不再按图标类型写死，只由 glyph 大小决定。</p></div>
+      <div class="comp-use">TILE = GLYPH + 20<br>inset 8 all sides</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-row" style="align-items:flex-end">
+          <figure class="demo-figure"><span class="bd-tile" style="--tile:44px;--glyph:24px"><svg class="glyph"><use href="#i-mem"/></svg></span><figcaption>24 / 44</figcaption></figure>
+          <figure class="demo-figure"><span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-gpu"/></svg></span><figcaption>32 / 52</figcaption></figure>
+          <figure class="demo-figure"><span class="bd-tile" style="--tile:84px;--glyph:64px"><svg class="glyph"><use href="#i-monitor"/></svg></span><figcaption>64 / 84</figcaption></figure>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>结构</dt><dd>2px 边框 + 8px 四边内距 + 居中 glyph；底色 <code>surface2</code>，图标色 <code>accent</code>。</dd>
+          <dt>档位</dt><dd><strong>24/44 · 32/52 · 64/84</strong> 三档常用。数值对 = glyph / tile，全部由 <code>--tile</code> 与 <code>--glyph</code> 两个变量控制。</dd>
+          <dt>位置</dt><dd>CardHeader（D03–D05）与 FeatureCard 共用 32/52；DeviceInfo 单独用 96/116 大档；同一张卡里只有一个 tile，不嵌套。</dd>
+          <dt>例外</dt><dd>裸图标只剩空态 48；不带框和底色。顶部品牌改为纯字标，不再用图标。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>常用档缩为 <b>24、32、64</b> 三档 glyph，对应 tile 44、52、84；DeviceInfo 另设 96/116 大档。图标风格仍是 2px 方头线性，改 glyph 的 stroke-width 一处即可。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B03 -->
+  <article class="comp" id="b03-chip">
+    <div class="comp-head">
+      <div class="comp-id">B03</div>
+      <div class="comp-title"><h3>Chip <span>标签 / 数值胶囊</span></h3><p>只装一个短的枚举或数值。单行、不折行；内部四边 4px。</p></div>
+      <div class="comp-use">STATIC LABEL<br>no shadow</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="chip-samples">
+          <span class="bd-chip">58°C</span>
+          <span class="bd-chip">32.0 GB</span>
+          <span class="bd-chip">60 秒</span>
+          <span class="bd-chip">Windows 11</span>
+          <span class="bd-chip"><span class="dot"></span>已连接</span>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd>高度固定 <strong>36</strong>；padding <strong>4</strong> 四边；<code>20 / 24</code> 字；2px 边框，<code>surface2</code> 底，<code>text</code> 字色。</dd>
+          <dt>内容</dt><dd>一行，不折行；可选 10×10 状态点，与文字间距 8。</dd>
+          <dt>不用</dt><dd>不装长句，不做可点击行为；可点击的一律用 B04。</dd>
+          <dt>出现</dt><dd>MetricCard 的头、Network 的 “60 秒”、System 的 “Windows 11”、DeviceInfo 的连接状态。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>chip 的高度 36 会决定 CardHeader 的垂直节奏。现在的提案是和 44px tile 并列时顶对齐；如果觉得 chip 抢眼，可以全部降到 32 或把边框改成 1px。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B04 -->
+  <article class="comp" id="b04-button">
+    <div class="comp-head">
+      <div class="comp-id">B04</div>
+      <div class="comp-title"><h3>Button <span>按钮 / 页签 / 主题键</span></h3><p>只有两个视觉状态：普通和选中。文字与图标垂直居中，内部 16 四边；选中态用 accent 底线，不再单独画一条。</p></div>
+      <div class="comp-use">H 60 / P 16<br>square · shadow 2</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-row">
+          <button class="bd-btn tab" type="button">连接</button>
+          <button class="bd-btn tab is-on" type="button">概览</button>
+          <button class="bd-btn theme-btn" type="button"><span class="btn-swatch"></span><span>粉色</span></button>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd>高 <strong>60</strong>；padding <strong>16</strong>；字号 <strong>24 / 24</strong>；2px 边框 + 2px 阴影。</dd>
+          <dt>尺寸</dt><dd>页签固定 <strong>120×60</strong>；主题键与页签<strong>同为 120×60</strong>、内容左对齐（swatch 18 + gap 8 + 文案）；同一组 gap 8。</dd>
+          <dt>选中</dt><dd>边框改 <code>accent</code>，底 <code>surface2</code>，文字 <code>accent</code>，贴内底 4px accent 线。</dd>
+          <dt>动效</dt><dd>无缩放、无 hover 位移；只换色。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>按钮高度统一为 <b>60</b>，底部操作带高 60、与上屏 header 呼应；主题键与页签同为 120×60。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B05 -->
+  <article class="comp" id="b05-keyhint">
+    <div class="comp-head">
+      <div class="comp-id">B05</div>
+      <div class="comp-title"><h3>KeyHint <span>按键提示</span></h3><p>一枚键帽 + 一个动作词。只读，不画成按钮；没有可执行动作时整条隐藏。</p></div>
+      <div class="comp-use">KEYCAP + LABEL<br>inline · no wrap</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-row">
+          <span class="bd-keyhint"><span class="bd-keycap">A</span>切页</span>
+          <span class="bd-keyhint"><span class="bd-keycap">Y</span>清消息</span>
+          <span class="bd-keyhint"><span class="bd-keycap">X</span>重搜</span>
+          <span class="bd-keyhint"><span class="bd-keycap">SELECT</span>主题</span>
+          <span class="bd-keyhint"><span class="bd-keycap">START</span>退出</span>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>键帽</dt><dd>高 <strong>32</strong>、min-width 36、padding <strong>4</strong> 四边；<code>20 / 20</code> 字；2px 边框 + 2px 阴影。</dd>
+          <dt>搭档</dt><dd>说明 <code>20 / 24</code>，<code>text-dim</code>；键帽与说明 gap <strong>8</strong>；Footer 里多个 KeyHint 成组时，项间 gap <strong>4</strong>。</dd>
+          <dt>布局</dt><dd>只占一行，整组右对齐到 984。上屏的 <code>Y 清消息</code>放到右下角右对齐；只在有消息时出现，没有消息时整组消失。</dd>
+          <dt>例外</dt><dd>没有 focus ring（这是掌机，不是鼠标 UI）。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>“Y 清消息”放在上屏 top band 的右下角，单独右对齐到 984；Footer 的 KeyHint 组内项距收到 4，为左侧主题键后的留白腾出 16px；上屏只保留这一枚提示，没有消息时隐藏。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B06 -->
+  <article class="comp" id="b06-headchip">
+    <div class="comp-head">
+      <div class="comp-id">B06</div>
+      <div class="comp-title"><h3>HeaderChip <span>顶栏状态 / 电池</span></h3><p>上屏顶栏右侧的同款壳。连接状态、搜索中、失败都共用同一个盒子，只换状态点和文案。</p></div>
+      <div class="comp-use">HEADER ONLY<br>H 60 / P 16</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-col">
+          <div class="bd-headchip"><span class="status-dot"></span>已连接</div>
+          <div class="bd-headchip status-warn"><span class="status-dot"></span>正在寻找电脑…</div>
+          <div class="bd-headchip status-err"><span class="status-dot"></span>配对码错误</div>
+          <div class="bd-headchip"><span class="bd-battery"><span class="battery-meter"></span><span class="pct">76%</span></span></div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd>高 <strong>60</strong>、padding <strong>16</strong> 四边、2px 边框 + 2px 阴影；文字 <strong>20 / 24</strong>。</dd>
+          <dt>状态</dt><dd>12×12 方块 + gap 12；<code>status-warn</code> 用 warn 色、<code>status-err</code> 用 err 色。<b>文案必须和状态同现。</b></dd>
+          <dt>电池</dt><dd>meter 30×16 + gap 8 + 数字 <strong>24 / 24</strong>；整个电池本身也是 60 高的 chip。</dd>
+          <dt>间距</dt><dd>同一顶栏里的 chips gap <strong>8</strong>；字标与右侧 chips 之间 <strong>auto</strong>，宽度不够时先隐藏副标（“BANANAOS · 电脑副屏”）。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>顶栏只保留 <b>一个</b> 状态 chip（连接或搜索二选一），只显示状态点和文案，不再放 host；host 只出现在概览 PageHeader；电量另占一个 chip。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- B07 -->
+  <article class="comp" id="b07-sectionheading">
+    <div class="comp-head">
+      <div class="comp-id">B07</div>
+      <div class="comp-title"><h3>SectionHeading <span>栏目标题</span></h3><p>4px 竖线 + 32px 标题。左边一条线从标题顶开始，和上屏左右列起点对齐；可选一行 meta 在右侧。</p></div>
+      <div class="comp-use">LANE H 60<br>TITLE 32 / RAIL 4</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-col">
+          <div class="bd-sectionhead"><div class="bd-rail"></div><div><h2>消息</h2><div class="meta">QQ 1 · 微信 2 · Discord 1</div></div></div>
+          <div class="bd-sectionhead"><div class="bd-rail"></div><h2>本地时间</h2></div>
+          <div class="bd-sectionhead"><div class="bd-rail"></div><div><h2>电脑状态</h2><div class="meta dim">DESKTOP-7K2M9Q · 实时同步中</div></div></div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>结构</dt><dd>rail 4×32 + gap <strong>12</strong> + title <strong>32 / 32</strong>；有 meta 时在 title 下：20 / 24、margin-top <strong>4</strong>。</dd>
+          <dt>槽位</dt><dd>无 meta = 32 高，有 meta = <strong>60</strong> 高。上屏左右列都保留 60 的 header lane，content 一律从 <strong>y=190</strong> 开始。</dd>
+          <dt>间距</dt><dd>sectionhead 本身无 padding、无 margin；它到内容的 gap 由父级给 0（因为 lane 已经含空）。</dd>
+          <dt>不用</dt><dd>不放进卡片里；不把它做成 banner（没有底色、无边框）。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>竖线是不是一定要 32 高？另一种做法是 4×60（与 60 高 lane 齐高），更像侧边书签。我们目前取“贴标题”的 32；你看哪个更像 BananaDeck。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- H01 -->
+  <article class="comp comp--wide" id="h01-pageheader">
+    <div class="comp-head">
+      <div class="comp-id">H01</div>
+      <div class="comp-title"><h3>PageHeader <span>下屏页标题</span></h3><p>下屏两页共用：页标题、可选 host chip、右侧状态。它不画底、不画框；下方 2px 分隔线属于版式，不属于这个组件。</p></div>
+      <div class="comp-use">BOTTOM ONLY<br>Y 24 · H 60</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-pageheader">
+          <div class="ph-title"><div class="bd-rail"></div><h1>电脑状态</h1><span class="bd-chip">DESKTOP-7K2M9Q</span></div>
+          <div class="ph-status"><span class="status-dot"></span>实时同步中 · 1 秒</div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>位置</dt><dd>下屏左 <strong>40</strong>、上 <strong>24</strong>；宽 <strong>944</strong>、高 <strong>60</strong>。左右内沿正好落在栅格 x=40 / 984。</dd>
+          <dt>组成</dt><dd>4×32 accent rail + gap 12 + 40/44 标题；host chip 与标题 gap 12；右侧状态 group 与标题之间 auto。</dd>
+          <dt>间距</dt><dd>PageHeader 下沿到分隔线：<strong>12</strong>；线的 y 96–98；主内容从 <strong>y 114</strong> 开始（线后 16）。</dd>
+          <dt>状态</dt><dd>右侧状态 20/24、<code>text-dim</code>；dot 12、gap 8；离线用 warn；不存在按钮壳。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>下屏两页共用一个 PageHeader 类型，而不要 Overview / Connect 各画一套偏移。标题要不要固定 40，还是下屏降成 36？如果 36，h1 这个角色就和上屏题字分家，但仍共享 token。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- H02 -->
+  <article class="comp comp--wide" id="h02-brandheader">
+    <div class="comp-head">
+      <div class="comp-id">H02</div>
+      <div class="comp-title"><h3>BrandHeader <span>上屏顶栏</span></h3><p>纯字标 + 副标 + 右侧状态 chip 与电池。上屏才有；和 H01 共用 60 的高度与 x=40 起点。</p></div>
+      <div class="comp-use">TOP ONLY<br>Wordmark + Chips</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-brandheader">
+          <span class="bd-brandmark">BananaDeck</span>
+          <span class="sub">BANANAOS · 电脑副屏</span>
+          <div class="header-chips">
+            <div class="bd-headchip"><span class="status-dot"></span>已连接</div>
+            <div class="bd-headchip"><span class="bd-battery"><span class="battery-meter"></span><span class="pct">76%</span></span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>位置</dt><dd>上屏 x 40；居中于 60 高的顶栏带，y 24–84；与下屏 H01 同一条 band。</dd>
+          <dt>字标</dt><dd>32/32 字，<code>accent</code>；<strong>无边框、无底色、无阴影、无内边距</strong>，原来的 glyph 去掉。</dd>
+          <dt>副标</dt><dd>20/24；与字标按墨迹中线垂直居中对齐；距字标 <strong>16</strong>；宽度不够时先隐藏它，再考虑压缩右侧。</dd>
+          <dt>右组</dt><dd>两侧 chips gap <strong>8</strong>；组整体 margin-left auto；B06 的 60 高与盒内 16 padding 完全复用。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>H02 改为纯字标——无框、无图标、无阴影，让右侧状态更安静；品牌识别由字形和 accent 色承担。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- H03 -->
+  <article class="comp" id="h03-heroclock">
+    <div class="comp-head">
+      <div class="comp-id">H03</div>
+      <div class="comp-title"><h3>HeroClock <span>主时钟</span></h3><p>上屏左列的大字时钟。没有盒子，没有背景；只显示时和分，日期是同一列的第二行。</p></div>
+      <div class="comp-use">DISPLAY<br>206 / 40</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-heroclock">
+          <div class="time-row"><span class="time">21:36</span></div>
+          <div class="date">12月15日 星期二</div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>宽</dt><dd><strong>544</strong>（上屏 7 列）。左对齐到列起点 x 40；文字实际宽度更小的时候不拉伸。</dd>
+          <dt>行</dt><dd>time-row 高 <strong>206</strong>；时间字号 206/206，只显示 <code>HH:MM</code>，不显示秒。</dd>
+          <dt>日期</dt><dd>与 time-row 顶距 <strong>16</strong>，40/44，同一角色 h1；无第二行。</dd>
+          <dt>位置</dt><dd>在上屏 60 高 SectionHeading lane 之后（主内容从 y 190 开始）；clock block 占用到 y ~466。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>去掉秒，只保留大号 <code>HH:MM</code>；不再设置秒数的独立字号与颜色。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- N01 -->
+  <article class="comp" id="n01-appbadge">
+    <div class="comp-head">
+      <div class="comp-id">N01</div>
+      <div class="comp-title"><h3>AppBadge <span>来源标记</span></h3><p>44×44 的品牌色小方块，用在 NotificationCard 左上。白字是语义固定值；这一轮不改色。</p></div>
+      <div class="comp-use">44×44 / 2px border<br>use in N02</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="demo-row">
+          <figure class="demo-figure"><span class="bd-appbadge">Q</span><figcaption>QQ</figcaption></figure>
+          <figure class="demo-figure"><span class="bd-appbadge wechat">微</span><figcaption>微信</figcaption></figure>
+          <figure class="demo-figure"><span class="bd-appbadge discord">D</span><figcaption>Discord</figcaption></figure>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>44×44</strong>；2px border；无阴影；24/24 的字或单字母在正中。</dd>
+          <dt>颜色</dt><dd>fill = <code>--qq</code> / <code>--wechat</code> / <code>--discord</code>；字形 <code>#fff</code>。</dd>
+          <dt>字</dt><dd>中文用单字（Q / 微 / D），英文用 Q / W / D；由 locale 决定，不随文案字体回退。</dd>
+          <dt>使用</dt><dd>只出现在 NotificationCard 的头部；重构成 44 后与通知的 44 行高一致。对比度低于 AA 的情况留到配色轮处理。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>要不要去掉图标框、只留品牌色的纯方块？现在 44 边长和 24/44 tile 一样，都是 2px 边 + 内居中；另请确认白字低对比度可以延后到配色轮。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- N02 -->
+  <article class="comp comp--wide" id="n02-notificationcard">
+    <div class="comp-head">
+      <div class="comp-id">N02</div>
+      <div class="comp-title"><h3>NotificationCard <span>通知卡</span></h3><p>上屏右列的核心。来源、时间、标题、正文四层在一张 384×152 的卡内；顶部色条按应用色，最新通知用边框+底色标出。</p></div>
+      <div class="comp-use">384 × 152 · P 16<br>3 × card + gaps = 480</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="notif-samples">
+          <div class="bd-surface raised accented bd-notif is-new" style="--accent-line:var(--discord);border-color:var(--discord)">
+            <div class="notif-head"><span class="bd-appbadge discord">D</span><span class="notif-name">Discord</span><span class="notif-time">刚刚</span></div>
+            <div class="notif-title one-line">Rust 开黑群</div>
+            <div class="notif-body one-line">Alex：今晚 10 点 Rust wipe，上号吗？</div>
+          </div>
+          <div class="bd-surface raised accented bd-notif" style="--accent-line:var(--wechat)">
+            <div class="notif-head"><span class="bd-appbadge wechat">微</span><span class="notif-name">微信</span><span class="notif-time">1 分钟前</span></div>
+            <div class="notif-title one-line">老婆</div>
+            <div class="notif-body one-line">下班顺路带瓶牛奶，家里没了</div>
+          </div>
+          <div class="bd-surface raised accented bd-notif" style="--accent-line:var(--qq)">
+            <div class="notif-head"><span class="bd-appbadge">Q</span><span class="notif-name">QQ</span><span class="notif-time">4 分钟前</span></div>
+            <div class="notif-title one-line">开黑小队（4）</div>
+            <div class="notif-body one-line">阿杰：今晚 9 点来不来？就差你一个了</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>外框</dt><dd><strong>384×152</strong>，padding <strong>16</strong> 四边，2px border，shadow 2，顶 4px 色条。正文到边框的内沿全是 16。</dd>
+          <dt>内行</dt><dd>头 44（badge 44 + gap 12 + name 24/24 + time 18/24）→ title 28/32 间距 <strong>8</strong> → body 22/28 间距 <strong>4</strong>。总计 44+8+32+4+28=116，加 32 padding + 4 border = 152。</dd>
+          <dt>溢出</dt><dd>title / body 都<strong>单行省略</strong>。不因一条长消息撑高整列；中文省略号由 CSS 完成。</dd>
+          <dt>状态</dt><dd><code>.is-new</code>：border 换 <code>--accent-line</code>，背景 <code>surface2</code>；普通卡 <code>surface</code>。颜色条按来源 app，而非 accent。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>正文保持<strong>单行省略</strong>；3 张 152 高的卡加 2 个 12 间距，从 y=190 排到 y=670，刚好贴版心。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- N03 -->
+  <article class="comp" id="n03-emptystate">
+    <div class="comp-head">
+      <div class="comp-id">N03</div>
+      <div class="comp-title"><h3>EmptyState <span>空态卡</span></h3><p>右列没有通知时替代列表。所有内容垂直 / 水平居中，四边同为 16；图标是 48 的裸 glyph。</p></div>
+      <div class="comp-use">384 × 284<br>centered · inset 16</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-surface raised accented bd-empty" style="--accent-line:var(--line)">
+          <svg class="glyph empty-glyph"><use href="#i-chat"/></svg>
+          <h3>暂无新消息</h3>
+          <div class="body">QQ / 微信 / Discord 消息会出现在这里</div>
+          <div class="hint">电脑端开启通知权限即可同步</div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>384×284</strong>，padding <strong>16</strong> 四边，内容 flex 居中；shadow 2；顶色条用 <code>line</code>（不是 accent）。</dd>
+          <dt>内容</dt><dd>48 裸 glyph → 12 → title 28/32 → 8 → body 22/30 → 8 → hint 20/24。垂直剩余由 flex 自动上下平分。</dd>
+          <dt>位置</dt><dd>占右列的 Notification list 槽；从 y=190 起，与通知卡左、右同边。不强行填满整列。</dd>
+          <dt>配套</dt><dd>无消息时不显示 B05 的 <code>Y 清消息</code>（因为没东西可清）。空态自身无按钮。</dd>
+        </dl>
+        <p class="decision"><strong>已确认</strong>空态卡高保持 <b>284</b>；8 的倍数，在通知列中留出明显的“缺席感”。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- D01 -->
+  <article class="comp" id="d01-gaugering">
+    <div class="comp-head">
+      <div class="comp-id">D01</div>
+      <div class="comp-title"><h3>GaugeRing <span>环形占用</span></h3><p>96×96 的环形图，只负责“比例 + 数字”。颜色和百分比由宿主给；不在图里塞标题或 chip。</p></div>
+      <div class="comp-use">96 / STROKE 12<br>centered · no inset</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="gauge-demo-row">
+          <div class="bd-gauge-col">
+            <div class="bd-gauge" style="--gauge:var(--accent)">
+              <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="34 100"></circle></svg>
+              <div class="gauge-number">34<span class="pctmark">%</span></div>
+            </div>
+            <div class="bd-gauge-caption">当前占用</div>
+          </div>
+          <div class="bd-gauge-col">
+            <div class="bd-gauge" style="--gauge:var(--blue)">
+              <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="46 100"></circle></svg>
+              <div class="gauge-number">46<span class="pctmark">%</span></div>
+            </div>
+            <div class="bd-gauge-caption">当前占用</div>
+          </div>
+          <div class="bd-gauge-col">
+            <div class="bd-gauge" style="--gauge:var(--ok)">
+              <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="23 100"></circle></svg>
+              <div class="gauge-number">23<span class="pctmark">%</span></div>
+            </div>
+            <div class="bd-gauge-caption">当前占用</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>结构</dt><dd>96×96；r=42、stroke <strong>12</strong>；0° 在正上方，顺时针。数字居中 <strong>40/40</strong> + % <strong>20</strong>，gap 2。</dd>
+          <dt>颜色</dt><dd>track = <code>surface3</code>；value 由 <code>--gauge</code> 给：CPU accent、内存 blue、GPU ok。不要直接写十六进制。</dd>
+          <dt>配套</dt><dd>caption 20/24、<code>text-faint</code>，与环顶距 4；caption 的宽度 96、单行居中。</dd>
+          <dt>范围</dt><dd>0–100 的整数。>100 时条满、数字仍显示真实值；null / 无数据时只显示破折号（不带弧）。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>环上“0 点”在正上、顺时针，接近大多数仪表习惯；是否延续？另外百分比在环内居中（40+20），如果你想要“34% 一个字号”，我们改 GaugeRing 的 typography 角色。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- D02 -->
+  <article class="comp" id="d02-inforow">
+    <div class="comp-head">
+      <div class="comp-id">D02</div>
+      <div class="comp-title"><h3>InfoRow <span>指标行</span></h3><p>标签 + 数值的同一个语义行，提供两种方向：纵向（指标卡里）与横向（系统卡里）。它们不是两套字号。</p></div>
+      <div class="comp-use">LABEL 20 / VALUE 24<br>stacked & inline</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="info-demo-block">
+          <div class="info-demo-title">STACKED · METRIC CARD</div>
+          <div class="bd-infostack">
+            <div class="group"><div class="label">温度</div><div class="value">58°C</div></div>
+            <div class="group"><div class="label">频率</div><div class="value">3.68 GHz</div></div>
+            <div class="group"><div class="label">核心</div><div class="value">12 核</div></div>
+          </div>
+          <div class="info-demo-title" style="margin-top:8px">INLINE · SYSTEM CARD</div>
+          <div>
+            <div class="bd-inforow"><span class="label">当前前台</span><span class="value">chrome.exe · 哔哩哔哩…</span></div>
+            <div class="bd-inforow"><span class="label">运行时间</span><span class="value">3 小时 12 分</span></div>
+            <div class="bd-inforow"><span class="label">操作系统</span><span class="value">Windows 11</span></div>
+            <div class="bd-inforow"><span class="label">掌机电量</span><span class="value">76% · 放电中</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>纵向</dt><dd>label 20/24（faint）上，value 24/28 下；每组 gap 0，组与组 gap <strong>8</strong>。没有分隔线。</dd>
+          <dt>横向</dt><dd>grid：<strong>104</strong> 标签列 + 12 gap + stretch 数值列；行高 <strong>28</strong>，行间距 <strong>4</strong>；数值单行省略。</dd>
+          <dt>文字</dt><dd>标签 <code>text-faint</code>、值 <code>text</code>；全部 24 的数值保持等宽感的节奏，有单位也不降低单位字号（可缩 20，视排版）。</dd>
+          <dt>边界</dt><dd>InfoRow 自身 margin / padding 都为 0；两侧留白由所属卡片提供。</dd>
+        </dl>
+        <p class="decision"><strong>已确认</strong>value 统一为 <b>24 / 28</b>，不再上调到 26；label 固定 20 / 24。横向行高 28、纵向 value 行高 28。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- D03 -->
+  <article class="comp comp--wide" id="d03-metriccard">
+    <div class="comp-head">
+      <div class="comp-id">D03</div>
+      <div class="comp-title"><h3>MetricCard <span>CPU / 内存 / GPU 指标卡</span></h3><p>304×304 的三张同构卡。左上 tile + 名称 + 右上 chip；下半部是 GaugeRing 与三组 InfoRow。三张卡只换数据与语义色，结构一模一样。</p></div>
+      <div class="comp-use">304 × 304 · P 16<br>head 52 · tile 52</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill" style="gap:16px">
+        <div class="bd-surface raised accented bd-metric cpu">
+          <div class="bd-cardhead">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-chip"/></svg></span>
+            <div class="title-stack"><span class="title">CPU</span><span class="sub">处理器</span></div>
+            <span class="bd-chip">58°C</span>
+          </div>
+          <div class="metric-body">
+            <div class="bd-gauge-col">
+              <div class="bd-gauge" style="--gauge:var(--accent)">
+                <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="34 100"></circle></svg>
+                <div class="gauge-number">34<span class="pctmark">%</span></div>
+              </div>
+              <div class="bd-gauge-caption">当前占用</div>
+            </div>
+            <div class="bd-infostack">
+              <div class="group"><div class="label">温度</div><div class="value">58°C</div></div>
+              <div class="group"><div class="label">频率</div><div class="value">3.68 GHz</div></div>
+              <div class="group"><div class="label">核心</div><div class="value">12 核</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bd-surface raised accented bd-metric ram">
+          <div class="bd-cardhead">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-mem"/></svg></span>
+            <div class="title-stack"><span class="title">内存</span><span class="sub">RAM</span></div>
+            <span class="bd-chip">32.0 GB</span>
+          </div>
+          <div class="metric-body">
+            <div class="bd-gauge-col">
+              <div class="bd-gauge" style="--gauge:var(--blue)">
+                <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="46 100"></circle></svg>
+                <div class="gauge-number">46<span class="pctmark">%</span></div>
+              </div>
+              <div class="bd-gauge-caption">当前占用</div>
+            </div>
+            <div class="bd-infostack">
+              <div class="group"><div class="label">已用</div><div class="value">14.1 GB</div></div>
+              <div class="group"><div class="label">可用</div><div class="value">11.3 GB</div></div>
+              <div class="group"><div class="label">总量</div><div class="value">32.0 GB</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bd-surface raised accented bd-metric gpu">
+          <div class="bd-cardhead">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-gpu"/></svg></span>
+            <div class="title-stack"><span class="title">GPU</span><span class="sub">RTX 3060 Ti</span></div>
+            <span class="bd-chip">42°C</span>
+          </div>
+          <div class="metric-body">
+            <div class="bd-gauge-col">
+              <div class="bd-gauge" style="--gauge:var(--ok)">
+                <svg viewBox="0 0 96 96" aria-hidden="true"><circle class="gauge-track" cx="48" cy="48" r="42"></circle><circle class="gauge-value" cx="48" cy="48" r="42" pathLength="100" stroke-dasharray="23 100"></circle></svg>
+                <div class="gauge-number">23<span class="pctmark">%</span></div>
+              </div>
+              <div class="bd-gauge-caption">当前占用</div>
+            </div>
+            <div class="bd-infostack">
+              <div class="group"><div class="label">温度</div><div class="value">42°C</div></div>
+              <div class="group"><div class="label">显存</div><div class="value">2.2 GB</div></div>
+              <div class="group"><div class="label">总量</div><div class="value">8.0 GB</div></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>304×304</strong>，四边 padding <strong>16</strong>；2px 边框 + shadow 2；顶部色条按语义：CPU accent / RAM blue / GPU ok。</dd>
+          <dt>头部</dt><dd><strong>52 tile（32 glyph）</strong> + 12 gap + title 框（32/32 与 20/20，两行合计 52，与图标等高）+ 自动右对齐 chip；头高 <strong>52</strong>，垂直居中。头到内容的 gap 12。</dd>
+          <dt>身体</dt><dd>96 GaugeRing + <strong>16</strong> gap + 三组 InfoRow（156 宽）。整体垂直居中；卡片内部左右、上下都是 16。</dd>
+          <dt>栅格</dt><dd>三张一排：x=40 / 360 / 680，各 304，gap 16，止于 984。y=114–418。下一排与它们 gap <strong>16</strong>。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>三张卡顶部的“温度 chip”在卡头和 InfoRow 里重复出现；要不要砍掉 chip，只留 CardHeader 的图标 + 名称？现在保留是为了扫读时先看到 headline 数值。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- D04 -->
+  <article class="comp" id="d04-networkcard">
+    <div class="comp-head">
+      <div class="comp-id">D04</div>
+      <div class="comp-title"><h3>NetworkCard <span>网络</span></h3><p>464×238：头、双列实时速率、底部折线。折线只是数据的缩影，不加坐标轴、不抢文字。</p></div>
+      <div class="comp-use">464 × 238 · P 16<br>head 52 · spark 40</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-surface raised accented bd-network">
+          <div class="bd-cardhead">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-wifi"/></svg></span>
+            <div class="title-stack"><span class="title">网络</span><span class="sub">实时流量</span></div>
+            <span class="bd-chip">60 秒窗口</span>
+          </div>
+          <div class="net-stats">
+            <div class="net-stat"><div class="stat-label"><span class="stat-swatch down"></span>下载</div><div class="stat-value">1.25 MB/s</div></div>
+            <div class="net-stat"><div class="stat-label"><span class="stat-swatch up"></span>上传</div><div class="stat-value">68.0 KB/s</div></div>
+          </div>
+          <svg class="sparkline" viewBox="0 0 428 40" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="0" y1="36" x2="428" y2="36" stroke="var(--line)" stroke-width="1"></line>
+            <polyline fill="none" stroke="var(--blue)" stroke-width="2" points="0,24 18,20 36,28 54,24 72,31 90,26 108,22 126,30 144,27 162,33 180,22 198,16 216,26 234,20 252,29 270,24 288,18 306,21 324,27 342,18 360,24 378,31 396,28 414,20 428,26"></polyline>
+            <polyline fill="none" stroke="var(--warn)" stroke-width="2" points="0,30 18,28 36,26 54,30 72,24 90,28 108,30 126,22 144,26 162,20 180,28 198,25 216,30 234,24 252,30 270,34 288,28 306,32 324,24 342,30 360,28 378,22 396,30 414,26 428,34"></polyline>
+          </svg>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>464×238</strong>，padding <strong>16</strong> 四边；顶色条 blue；shadow 2。与 D05 同高，同一行并排。</dd>
+          <dt>头</dt><dd>复用 D03 的 CardHeader：52 tile（32 glyph）+ title 32/32 / sub 20/20 + chip；头高 52。</dd>
+          <dt>速率</dt><dd>两列等宽，列 gap <strong>24</strong>，头下间距 <strong>8</strong>；label 20/24 + swatch 12 gap 8；value 34/40 与 label gap 4。</dd>
+          <dt>折线</dt><dd>高 <strong>40</strong>，svg 宽 = 内容宽；down 用 blue、up 用 warn，2px；1px baseline。贴卡片内容底部。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>保留网络折线；时间窗口明确为 <b>60 秒</b>，写在右上 chip “60 秒窗口”里。折线仍不加坐标轴，不抢文字。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- D05 -->
+  <article class="comp" id="d05-systemcard">
+    <div class="comp-head">
+      <div class="comp-id">D05</div>
+      <div class="comp-title"><h3>SystemCard <span>系统</span></h3><p>464×238，与 NetworkCard 配对。三行横向 InfoRow，标签固定 104，值单行省略；不换行、不撑高。</p></div>
+      <div class="comp-use">464 × 238 · P 16<br>head 52 · rows 3</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-surface raised accented bd-system">
+          <div class="bd-cardhead">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-monitor"/></svg></span>
+            <div class="title-stack"><span class="title">系统</span><span class="sub">电脑环境</span></div>
+            <span class="bd-chip">Windows 11</span>
+          </div>
+          <div class="sys-rows">
+            <div class="bd-inforow"><span class="label">当前前台</span><span class="value">chrome.exe · 哔哩哔哩（-`-）つロ…</span></div>
+            <div class="bd-inforow"><span class="label">运行时间</span><span class="value">3 小时 12 分</span></div>
+            <div class="bd-inforow"><span class="label">掌机电量</span><span class="value">76% · 放电中</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>464×238</strong>，padding <strong>16</strong> 四边；top accent = <code>accent</code>；shadow 2。</dd>
+          <dt>头</dt><dd>同 D03 / D04 的 CardHeader：52 tile（32 glyph）+ title 32/32 / sub 20/20，头高 52；右 chip 是操作系统名。</dd>
+          <dt>行</dt><dd>三行整体贴内容底对齐，<code>margin-top: auto</code> 吃掉头下的剩余高度；本稿里头下 58。3×InfoRow 行高 28 + 行间距 4 = 92；标签列 104 + gap 12。值过长只省略，不折行。</dd>
+          <dt>网格</dt><dd>与 NetworkCard 同底同一行：x=40 宽 464，x=520 宽 464，gap 16；两张都在 y=434–672。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>去掉“操作系统”这一行（头部 chip 已显示 Windows 11）；保留当前前台 / 运行时间 / 掌机电量三行。当前前台固定单行省略。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- C01 -->
+  <article class="comp" id="c01-connectionsummarycard">
+    <div class="comp-head">
+      <div class="comp-id">C01</div>
+      <div class="comp-title"><h3>ConnectionSummaryCard <span>上屏连接摘要</span></h3><p>上屏左列最下方的小摘要：一行状态、一句运行状态、一句下一步。无鼠标可点，只是一张状态卡。</p></div>
+      <div class="comp-use">544 wide · P 16<br>title 28 / body 22</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="summary-samples">
+          <div class="bd-surface raised accented bd-summary">
+            <div class="sum-head"><span class="sum-dot"></span>已连接 · DESKTOP-7K2M9Q</div>
+            <div class="sum-body">电脑已运行 3 小时 12 分 · 状态每秒刷新</div>
+            <div class="sum-hint">按 A 查看连接与设置</div>
+          </div>
+          <div class="bd-surface raised accented bd-summary status-warn" style="--accent-line:var(--warn)">
+            <div class="sum-head"><span class="sum-dot"></span>正在寻找电脑…</div>
+            <div class="sum-body">请确认电脑端 BananaDeck 已启动并在同一 Wi‑Fi</div>
+            <div class="sum-hint">按 A 查看连接说明</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd>宽 <strong>544</strong>（左列 7 列），高 <strong>150</strong>；padding <strong>16</strong> 四边；shadow 2；顶色条跟随状态，不跟品牌。</dd>
+          <dt>内容</dt><dd>sum-head 28/36、accent dot 12 gap 12；body 22/30 <code>text-dim</code>，上距 <strong>12</strong>；hint 20/24 <code>text-faint</code>，上距 <strong>12</strong>。</dd>
+          <dt>状态</dt><dd>已连接：accent=ok；寻找中：accent=warn、dot=warn；错误：err。文案变化，不改变结构。</dd>
+          <dt>布局</dt><dd>上屏左列底部；建议贴到左列的下界 y=670，由版式决定，不在卡片内加底部 spacer。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>这一张是“把底部状态条收进卡片”，信息比旧版更少。你是否想要更短的版本（只留状态点和“按 A 设置”）？或者它只是一个按钮的外观，按 A 真的能跳转当前连接页。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- C02 -->
+  <article class="comp comp--wide" id="c02-deviceinfocard">
+    <div class="comp-head">
+      <div class="comp-id">C02</div>
+      <div class="comp-title"><h3>DeviceInfoCard <span>已连接设备信息</span></h3><p>连接页顶部的整宽设备卡。左边一个 116 的 tile，右边是设备名和协议色块，下面保留连接 chip、地址与电脑端说明。</p></div>
+      <div class="comp-use">944 × 196 · P 16<br>tile 116 / gap 16</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-surface raised accented bd-device">
+          <span class="bd-tile" style="--tile:116px;--glyph:96px"><svg class="glyph"><use href="#i-monitor"/></svg></span>
+          <div class="device-main">
+            <div class="device-head">
+              <div class="device-title">DESKTOP-7K2M9Q</div>
+              <div class="device-chips">
+                <span class="bd-chip tone-blue">协议 v1</span>
+                <span class="bd-chip tone-warn">每秒刷新</span>
+                <span class="bd-chip tone-ok">自动发现</span>
+              </div>
+            </div>
+            <div class="device-meta"><span class="bd-chip"><span class="dot"></span>已连接</span><span class="addr">192.168.5.19 : 47821</span></div>
+            <div class="device-extra second">电脑端 BananaDeck PC 1.0.0 · 修改设置后重启电脑端即可生效</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>944×196</strong>，padding <strong>16</strong> 四边，top accent = ok；shadow 2；与上屏 Card 宽度无关，铺满下屏主栅格。</dd>
+          <dt>组成</dt><dd><strong>116 tile（96 glyph）</strong> + 16 gap + 主列。顶行 title 40/44，协议 chips 同行右对齐；下一行 16 后是连接 chip 36 高 + 12 gap + 地址 24/28；再 8 是第二行 20/24。内容垂直居中。</dd>
+          <dt>溢出</dt><dd>名称 / 地址 / 副行都单行省略；卡高度不变。host 名仅 1 行，不能撞到 tile。</dd>
+          <dt>内容</dt><dd>协议 v1 / 每秒刷新 / 自动发现拆成三枚不同语义色的 chip，跟在设备名后右对齐；下一行是已连接 chip + 地址。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>图标用 96 档 glyph / 116 tile；协议 v1、每秒刷新、自动发现做成三枚不同颜色的 chip（blue / warn / ok），放在设备名称后面的同一行右对齐。已连接 chip 与地址保留。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- C03 -->
+  <article class="comp" id="c03-featurecard">
+    <div class="comp-head">
+      <div class="comp-id">C03</div>
+      <div class="comp-title"><h3>FeatureCard <span>能力说明卡</span></h3><p>仅连接页使用；解释“自动发现 / 消息镜像”。相同高度、相同 padding、只有 icon 和标题不同。</p></div>
+      <div class="comp-use">304 × 346 · P 16<br>tile 52 / body 22</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+          <div class="bd-surface raised accented bd-feature feature-blue">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-wifi"/></svg></span>
+            <div class="feature-title">自动发现</div>
+            <div class="feature-body">同一 Wi‑Fi 下通过 UDP 47820 广播发现，无需手动填写 IP。</div>
+          </div>
+          <div class="bd-surface raised accented bd-feature">
+            <span class="bd-tile" style="--tile:52px;--glyph:32px"><svg class="glyph"><use href="#i-chat"/></svg></span>
+            <div class="feature-title">消息镜像</div>
+            <div class="feature-body">Windows 通知中的 QQ / 微信 / Discord 消息实时同步到上屏。</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>304×346</strong>（最小高），padding <strong>16</strong> 四边；shadow 2；top accent 可换 blue / accent。</dd>
+          <dt>内容</dt><dd>52 tile → 16 → title 32/36 → 8 → body 22/30，<code>text-dim</code>。卡片全部左对齐到内沿。</dd>
+          <dt>布局</dt><dd>并排两张，中间 gap <strong>16</strong>，与右侧 QR 卡一起占满 944；上下都按 346 对齐。</dd>
+          <dt>文字</dt><dd>只写解释，不塞按钮；句号统一。英文文案今天不在此审批样本内，但会走同一 body 角色。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>说明文字是不是太多了？第二段可以缩到一句（“消息实时同步到上屏。”）。删掉的一段可以把卡片压到 290 左右，给 QR 更多空间。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- C04 -->
+  <article class="comp" id="c04-qrcard">
+    <div class="comp-head">
+      <div class="comp-id">C04</div>
+      <div class="comp-title"><h3>QRCard <span>扫码下载卡</span></h3><p>居中排版的竖向卡片，短版配三列并排，长版配 624 宽的连接向导；共用同一内容和 204 的二维码框。</p></div>
+      <div class="comp-use">304 wide · 346 / 558<br>center · inset 16</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start">
+          <div class="bd-surface raised accented bd-qr short">
+            <div class="qr-title">扫码下载电脑端</div>
+            <div class="qr-box"><img src="assets/qr-baseline.png" alt="BananaDeck 电脑端发布页二维码（基线截图原码）"></div>
+            <div class="qr-url"><span>github.com/acggxx/</span><span>BananaDeck/releases/</span></div>
+          </div>
+          <div class="bd-surface raised accented bd-qr long">
+            <div class="qr-title">扫码下载电脑端</div>
+            <div class="qr-box"><img src="assets/qr-baseline.png" alt="BananaDeck 电脑端发布页二维码（基线截图原码）"></div>
+            <div class="qr-url"><span>github.com/acggxx/</span><span>BananaDeck/releases/</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>尺寸</dt><dd>宽 <strong>304</strong>；短 <strong>346</strong>、长 <strong>558</strong>；padding <strong>16</strong> 四边；内容 flex 垂直居中。</dd>
+          <dt>内部</dt><dd>title 28/32 → 12 → QR 204×204 → 12 → URL 20/24 两行。全部水平居中；左右空间 136 / 136。</dd>
+          <dt>颜色</dt><dd>QR 框永远白底黑码（<code>#fff / #0a0a10</code>），不随主题；这是配色轮唯一必须保留的对比度例外。</dd>
+          <dt>素材</dt><dd>用的是基线截图裁出的同款二维码（217→204 缩放），<b>不是</b>新设计的一张假图。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>长版卡 558 高有较多垂直留白，是否把二维码放大到 240？QR 变大会改变缩放后的可扫性；我们建议保持 204，先留白。短版 346 是并排三列时唯一能齐平的高度。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- C05 -->
+  <article class="comp" id="c05-connectionsetupcard">
+    <div class="comp-head">
+      <div class="comp-id">C05</div>
+      <div class="comp-title"><h3>ConnectionSetupCard <span>连不上时的向导卡</span></h3><p>624×558，左侧大卡。它包含自己的 BeaconRow 与 StepItem；未发现设备时候选区为空态条，步骤保持不变。</p></div>
+      <div class="comp-use">624 × 558 · P 16<br>beacon 64 / step 32</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill" style="flex-direction:column;align-items:flex-start;gap:16px">
+        <div class="bd-surface raised accented bd-setup">
+          <div class="setup-title">正在寻找电脑…</div>
+          <div class="setup-body wrap">请确认电脑端 BananaDeck 正在运行，并且掌机与电脑连接在同一个 Wi‑Fi。</div>
+          <div class="setup-badge-row">
+            <div class="bd-beacon"><span class="bd-beacon-dot"></span><span>DESKTOP-7K2M9Q</span><span class="addr">192.168.5.19 : 47821</span></div>
+          </div>
+          <div class="step-list">
+            <div class="bd-step"><span class="num">1</span>电脑上双击 BananaDeck-PC.bat</div>
+            <div class="bd-step"><span class="num">2</span>允许通知访问（QQ / 微信 / Discord）</div>
+            <div class="bd-step"><span class="num">3</span>保持电脑端运行，掌机会自动连接</div>
+          </div>
+          <div class="setup-foot">UDP 47820 · TCP 47821</div>
+        </div>
+        <div style="width:624px">
+          <div class="info-demo-title" style="padding:0 0 6px;color:var(--accent)">BEACONROW · EMPTY</div>
+          <div class="bd-beacon empty"><span class="bd-beacon-dot"></span><span style="flex:1">未发现设备，正在广播搜索…</span></div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>624×558</strong>，padding <strong>16</strong> 四边，shadow 2；top accent = warn（正在寻找 / 配对失败），连上后不出现。</dd>
+          <dt>内部</dt><dd>title 40/48；body 22/30 上距 8；beacon 区上距 16；step-list 上距 20，每步高 32、步间距 12；foot 20/24 推到底。</dd>
+          <dt>BeaconRow</dt><dd>高 <strong>64</strong>，padding <strong>16</strong> 四边；dot 12 + gap 8 + 名 24/28；地址 ml auto、20/24 <code>text-dim</code>。空态用 <code>text-faint</code>。一次最多 2 条，中间 gap 8。</dd>
+          <dt>StepItem</dt><dd>数字盒 32×32（2px 边，20 字）+ gap 12 + 22/28 文案；不换行，过宽就缩减文案。</dd>
+        </dl>
+        <p class="decision"><strong>需要你拍板</strong>“BeaconRow”与“StepItem”现在是 C05 的内部子件，不单独占一个编号；你会在连接页意见里单独提到它们吗？如果要单独调，我把它们提升为独立组件。<br>另外：body 文案会把 2 行撑出来却在下半留了约 100px 空；是否改为垂直均匀分配（space-between 而非顶部堆叠）？</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- O01 -->
+  <article class="comp" id="o01-brightnessosd">
+    <div class="comp-head">
+      <div class="comp-id">O01</div>
+      <div class="comp-title"><h3>BrightnessOSD <span>亮度叠层</span></h3><p>只覆盖在下屏之上，不参加版式流。它是 384×96 的一个横条：标签 + 进度条 + 百分比，居中、四边 16。</p></div>
+      <div class="comp-use">384 × 96 · P 16<br>overlay · bottom +336</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-surface raised bd-osd">
+          <span class="osd-label">亮度</span>
+          <span class="osd-bar"><span class="osd-fill" style="display:block;width:60%"></span></span>
+          <span class="osd-pct">60%</span>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>盒子</dt><dd><strong>384×96</strong>，padding <strong>16</strong> 四边，shadow 2，<strong>只留边框，不带顶部 accent 线</strong>；内容垂直居中。位置：x=320，y=下屏原点+336（1024² 画面正中）。</dd>
+          <dt>内部</dt><dd>“亮度” 24/28 → 12 → 进度条 16 高、弹性宽 → 12 → 百分比 24/28（最小 56 宽右对齐）。</dd>
+          <dt>条形</dt><dd>2px 边框、<code>surface3</code> 底、<code>accent</code> 填充。没有刻度，直接按 0–100 映射。显示 2 秒后自动消失。</dd>
+          <dt>边界</dt><dd>遮挡时仍不改变下层的布局；关闭后不需要重排任何卡片。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>宽度 384（5 列 80），在 1024 上真正居中（x=320）；去掉顶部 accent 线，只留 2px 边框与 2px 阴影。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- O02 -->
+  <article class="comp comp--wide" id="o02-footerbar">
+    <div class="comp-head">
+      <div class="comp-id">O02</div>
+      <div class="comp-title"><h3>FooterBar <span>底部操作带</span></h3><p>下屏 y=684–744 的 60 高带。左：页签 + 主题键；右：KeyHint 组。上屏复用同一带的 y 和高度，只放“Y 清消息”。</p></div>
+      <div class="comp-use">944 × 60<br>left nav · right hints</div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-stage"><div class="bd bd-fill">
+        <div class="bd-footer">
+          <div class="page-tabs">
+            <button class="bd-btn tab is-on" type="button">概览</button>
+            <button class="bd-btn tab" type="button">连接</button>
+          </div>
+          <button class="bd-btn theme-btn" type="button"><span class="btn-swatch"></span><span>粉色</span></button>
+          <div class="footer-hints">
+            <span class="bd-keyhint"><span class="bd-keycap">A</span>切页</span>
+            <span class="bd-keyhint"><span class="bd-keycap">Y</span>清消息</span>
+            <span class="bd-keyhint"><span class="bd-keycap">X</span>重搜</span>
+            <span class="bd-keyhint"><span class="bd-keycap">SELECT</span>主题</span>
+            <span class="bd-keyhint"><span class="bd-keycap">START</span>退出</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="comp-spec">
+        <dl class="spec-kv">
+          <dt>带</dt><dd>y <strong>684</strong>，h <strong>60</strong>，x 40–984；不带背景；控件从 y=684 到 744，下方留 24 到屏边。</dd>
+          <dt>左组</dt><dd>两个 120 页签（gap 8）→ gap 8 → 主题键 <strong>120×60</strong>，与页签同尺寸。选中态使用 B04 的全套；不另画底线。</dd>
+          <dt>右组</dt><dd>KeyHint 组 gap <strong>4</strong>、margin-left auto；每个 keyhint 内 gap 8。整组右对齐到 984，垂直居中；主题右沿到第一枚 KeyHint 为 <strong>31.55</strong>。</dd>
+          <dt>上屏</dt><dd>同一条带只放 <code>Y 清消息</code>，在右下角右对齐到 984；空消息时整组不出现。</dd>
+        </dl>
+        <p class="decision"><strong>已采纳</strong>前三个控件在页面左对齐：页签、主题键的尺寸同为 120×60，主题键紧跟页签；主题后的间距从 15.55 拉到 <b>31.55</b>，KeyHint 组内项距收到 4 腾出这 16px 并保持右对齐；上屏“Y 清消息”在右下角右对齐到 984。</p>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ============================================================ 03 -->
+<section class="rev-section" id="layout-top">
+  <div class="sec-head">
+    <div class="rev-num">03</div>
+    <div>
+      <h2>上屏：时钟与消息，左右固定分栏。</h2>
+      <p>上屏不随下屏页签切换。它的版面是一条 24 边距 + 60 顶栏 + 一条 2px 线 + 两个 60 高栏目 lane + 482 主内容 + 60 操作带。下面所有数值都是 <b>1024×768 逻辑像素</b>，不是物理屏的可视缩放。</p>
+    </div>
+  </div>
+
+  <div class="layout-grid">
+    <div class="wire-scroll">
+      <div class="bd wire-frame" aria-label="上屏版式线框，已连接，三条通知">
+        <div class="wire-guides" style="left:40px;top:96px;width:944px;height:600px"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="wire-block" style="left:40px;top:24px;width:944px;height:60px"><span class="wt">H02 · BRANDHEADER · y 24–84</span><span class="wn small">纯字标 · 副标 · 状态 chip · 电池 chip</span></div>
+        <div class="wire-line" style="left:40px;top:96px;width:944px"></div>
+        <div class="wire-caption">y 96 · 2px rule · main y 114</div>
+
+        <div class="wire-block" style="left:40px;top:114px;width:544px;height:60px"><span class="wt">B07 · SECTION LANE · y 114–174</span><span class="wn small">本地时间</span></div>
+        <div class="wire-block" style="left:600px;top:114px;width:384px;height:60px"><span class="wt">B07 · SECTION LANE · y 114–174</span><span class="wn small">消息　<span class="subline" style="display:inline;margin:0">QQ 1 · 微信 2 · Discord 1</span></span></div>
+        <div class="wire-margin-label" style="left:8px;top:126px">40</div>
+
+        <div class="wire-clock"><span class="wc-time">21:36</span></div>
+        <div class="wire-date">12月15日 星期二</div>
+        <span class="wire-margin-label" style="left:40px;top:476px">留白 66（可伸缩）</span>
+        <div class="wire-block" style="left:40px;top:522px;width:544px;height:150px"><span class="wt">C01 · 544 × 150 · y 522–672</span><span class="wn">ConnectionSummaryCard</span></div>
+
+        <div class="wire-block" style="left:600px;top:190px;width:384px;height:152px"><span class="wt">N02 · 384 × 152 · y 190–342</span><span class="wn">NotificationCard 01</span></div>
+        <div class="wire-block" style="left:600px;top:354px;width:384px;height:152px"><span class="wt">N02 · y 354–506 · gap 12</span><span class="wn">NotificationCard 02</span></div>
+        <div class="wire-block" style="left:600px;top:518px;width:384px;height:152px"><span class="wt">N02 · y 518–670 · gap 12</span><span class="wn">NotificationCard 03</span></div>
+
+        <div class="wire-footnote"><span class="bd-keyhint"><span class="bd-keycap">Y</span>清消息</span></div>
+        <span class="wire-margin-label" style="left:8px;top:706px">24</span>
+      </div>
+      <p class="wire-legend"><b>虚线</b>＝组件占位；<b>刻度列</b>＝12 栏，每栏 64，栏间 16。线框展示的是「已连接 + 3 条通知」的基线态；换为离线 / 空态时，只改内容，不改这些边。</p>
+    </div>
+
+    <aside class="layout-side">
+      <h3>几何</h3>
+      <dl class="layout-facts">
+        <dt>整块</dt><dd>1024 × 768</dd>
+        <dt>页边距</dt><dd>x 40 · y 24</dd>
+        <dt>顶栏</dt><dd>y 24–84 · h 60</dd>
+        <dt>分隔线</dt><dd>y 96–98 · 2px</dd>
+        <dt>栏目标题 lane</dt><dd>y 114–174 · h 60</dd>
+        <dt>主内容</dt><dd>y 190–672 · h 482</dd>
+        <dt>操作带</dt><dd>y 684–744 · h 60</dd>
+        <dt>底边留白</dt><dd>24</dd>
+        <div class="sep"></div>
+        <dt>左列（时间）</dt><dd>x 40–584 · 544</dd>
+        <dt>右列（消息）</dt><dd>x 600–984 · 384</dd>
+        <dt>列间 gap</dt><dd>16</dd>
+        <dt>栏栅</dt><dd>12 × 64 · gutter 16</dd>
+      </dl>
+
+      <h4>左列内部</h4>
+      <ul>
+        <li>H03 时钟：y 190–396（time-row 206）；<b>16</b> 后是日期 y 412–456。</li>
+        <li>C01 摘要卡：<b>底对齐</b>到 672，高 150 → y 522–672。它和日期之间剩 <b>66</b> 的弹性空间，而不是固定 spacer。</li>
+        <li>摘要卡的左右边 = 544 列宽，不缩进。</li>
+      </ul>
+
+      <h4>右列内部</h4>
+      <ul>
+        <li>三张 N02：高 <b>152</b> × 3 + gap <b>12</b> × 2 = 480；y 190 → 670，离内容下界多 2。</li>
+        <li>只有 1 / 2 条时从 y 190 往下排，剩下的空着，不把卡拉高。</li>
+        <li>0 条：换 N03 空态（384 × 284，y 190–474）；不显示 Y 清消息。</li>
+        <li>上屏只显示 <code>Y 清消息</code> 一枚提示：在右下角右对齐到 984；有消息才出现。</li>
+      </ul>
+      <p><b>超出 3 条怎么办？</b>v0.3 先约定一屏三张，不做分页 / 滚动；这条需要另开一项决策，不能悄悄撑破版面。</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ============================================================ 04 -->
+<section class="rev-section" id="layout-bottom">
+  <div class="sec-head">
+    <div class="rev-num">04</div>
+    <div>
+      <h2>下屏：两张页共用一套栅格。</h2>
+      <p>下屏是触控面。两页共享 H01 页头、分隔线和 O02 操作带；中间 558 高的主区按内容换两种组织：概览是“三上两下”，连接是“整宽卡 + 三列”或“624 + 16 + 304”。</p>
+    </div>
+  </div>
+
+  <div class="wire-switch" role="tablist" aria-label="下屏页面版式">
+    <button class="wire-tab" type="button" role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true" data-wire-tab="overview">概览 · 电脑状态</button>
+    <button class="wire-tab" type="button" role="tab" id="tab-connected" aria-controls="pane-connected" aria-selected="false" data-wire-tab="connected">连接 · 已连接</button>
+    <button class="wire-tab" type="button" role="tab" id="tab-searching" aria-controls="pane-searching" aria-selected="false" data-wire-tab="searching">连接 · 寻找 / 配对</button>
+  </div>
+
+  <!-- BOTTOM PANE 1: OVERVIEW -->
+  <div class="wire-pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview" data-wire-pane="overview">
+    <div class="layout-grid">
+      <div class="wire-scroll">
+        <div class="bd wire-frame" aria-label="下屏概览版式线框">
+          <div class="wire-guides" style="left:40px;top:96px;width:944px;height:576px"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="wire-block" style="left:40px;top:24px;width:944px;height:60px"><span class="wt">H01 · PAGEHEADER · y 24–84</span><span class="wn small">电脑状态 · host chip · 实时同步中 · 1 秒</span></div>
+          <div class="wire-line" style="left:40px;top:96px;width:944px"></div>
+          <div class="wire-caption">y 96 · 2px rule · main y 114</div>
+
+          <div class="wire-block" style="left:40px;top:114px;width:304px;height:304px"><span class="wt">D03 · METRICCARD · y 114–418</span><span class="wn big">CPU</span><span class="subline">304 × 304 · pad 16</span></div>
+          <div class="wire-block" style="left:360px;top:114px;width:304px;height:304px"><span class="wt">D03 · gap 16 ↔ 304 wide</span><span class="wn big">内存</span><span class="subline">304 × 304 · pad 16</span></div>
+          <div class="wire-block" style="left:680px;top:114px;width:304px;height:304px"><span class="wt">D03 · y 114–418</span><span class="wn big">GPU</span><span class="subline">304 × 304 · pad 16</span></div>
+
+          <div class="wire-block" style="left:40px;top:434px;width:464px;height:238px"><span class="wt">D04 · NETWORKCARD · y 434–672</span><span class="wn">NetworkCard</span><span class="subline">464 × 238 · pad 16</span></div>
+          <div class="wire-block" style="left:520px;top:434px;width:464px;height:238px"><span class="wt">D05 · SYSTEMCARD · y 434–672</span><span class="wn">SystemCard</span><span class="subline">464 × 238 · pad 16</span></div>
+
+          <div class="wire-footerwire">
+            <span class="slot s120">概览 · 120</span><span class="slot s120">连接 · 120</span><span class="slot s120">主题 · 120</span><span class="slot grow">KeyHint 组 · 右对齐 · gap 4</span>
+          </div>
+          <span class="wire-margin-label" style="left:8px;top:706px">24</span>
+        </div>
+        <p class="wire-legend"><b>下排换列，但外边不变：</b>第一排 3 × 304；第二排 2 × 464。两排同宽 944，左右沿都贴 x=40 / 984。</p>
+      </div>
+
+      <aside class="layout-side">
+        <h3>主区 · 三上两下</h3>
+        <dl class="layout-facts">
+          <dt>主区</dt><dd>y 114–672 · h 558</dd>
+          <dt>第一排</dt><dd>y 114–418 · h 304</dd>
+          <dt>排间 gap</dt><dd>16</dd>
+          <dt>第二排</dt><dd>y 434–672 · h 238</dd>
+          <dt>上排</dt><dd>x 40 / 360 / 680</dd>
+          <dt>下排</dt><dd>x 40 / 520</dd>
+          <dt>卡片宽</dt><dd>304 / 464</dd>
+          <dt>列 gap</dt><dd>16</dd>
+          <dt>卡内 padding</dt><dd>16</dd>
+          <dt>头 / 身体</dt><dd>52 + 12</dd>
+        </dl>
+
+        <h4>对位规则</h4>
+        <ul>
+          <li>上下两排的左右外沿都落在 <b>x=40 / 984</b>；不允许下排为了“268+12+184”凑宽度。</li>
+          <li>上排 304×3 + gap 16×2 = 944。下排 464×2 + gap 16 = 944。两者是同一个 12 栏里的两种拆分。</li>
+          <li>主区上下界用 <b>114 / 672</b>：PageHeader 之后 16；操作带之前 12。所有数值都落在 4 的网格倍上。</li>
+          <li>D03 的卡内结构相同（头 52 → 12 gap → 96 环 + 16 gap + 三行 info），三张不需要单独微调。</li>
+          <li>PageHeader 右侧的状态、标题后的 host chip 都按 H01 自动；状态切换不改占位。</li>
+        </ul>
+      </aside>
+    </div>
+  </div>
+
+  <!-- BOTTOM PANE 2: CONNECTED -->
+  <div class="wire-pane" id="pane-connected" role="tabpanel" aria-labelledby="tab-connected" data-wire-pane="connected" hidden>
+    <div class="layout-grid">
+      <div class="wire-scroll">
+        <div class="bd wire-frame" aria-label="下屏连接页已连接版式线框">
+          <div class="wire-guides" style="left:40px;top:96px;width:944px;height:576px"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="wire-block" style="left:40px;top:24px;width:944px;height:60px"><span class="wt">H01 · PAGEHEADER · y 24–84</span><span class="wn small">连接与设置 · 已连接</span></div>
+          <div class="wire-line" style="left:40px;top:96px;width:944px"></div>
+          <div class="wire-caption">y 96 · 2px rule · main y 114</div>
+
+          <div class="wire-block" style="left:40px;top:114px;width:944px;height:196px"><span class="wt">C02 · DEVICEINFO · y 114–310 · pad 16</span><span class="wn">DeviceInfoCard</span><span class="subline">tile 116 · 协议 chips 右对齐 · 已连接 · 192.168.5.19 : 47821</span></div>
+
+          <div class="wire-block" style="left:40px;top:326px;width:304px;height:346px"><span class="wt">C03 · FEATURE · x 40–344 · pad 16</span><span class="wn">自动发现</span><span class="subline">304 × 346</span></div>
+          <div class="wire-block" style="left:360px;top:326px;width:304px;height:346px"><span class="wt">C03 · FEATURE · gap 16</span><span class="wn">消息镜像</span><span class="subline">304 × 346</span></div>
+          <div class="wire-block" style="left:680px;top:326px;width:304px;height:346px"><span class="wt">C04 · QRCARD · short · pad 16</span><span class="wn">扫码下载电脑端</span><span class="subline">304 × 346 · QR 204</span></div>
+
+          <div class="wire-footerwire">
+            <span class="slot s120">概览 · 120</span><span class="slot s120" style="border-width:2px">连接 · 120</span><span class="slot s120">主题 · 120</span><span class="slot grow">KeyHint 组 · 右对齐 · gap 4</span>
+          </div>
+          <span class="wire-margin-label" style="left:8px;top:706px">24</span>
+        </div>
+        <p class="wire-legend"><b>已连接：</b>C02 跨满 944；下面 3 张 304 同高、同底，间隙 16；最右一张是 C04 短版。</p>
+      </div>
+
+      <aside class="layout-side">
+        <h3>主区 · 944 整宽 + 三列</h3>
+        <dl class="layout-facts">
+          <dt>C02</dt><dd>y 114–310 · h 196</dd>
+          <dt>上卡 → 下排</dt><dd>gap 16</dd>
+          <dt>下排</dt><dd>y 326–672 · h 346</dd>
+          <dt>三列 x</dt><dd>40 / 360 / 680</dd>
+          <dt>三列宽</dt><dd>304 · gap 16</dd>
+          <dt>C02 padding</dt><dd>16 四边</dd>
+          <dt>C03 padding</dt><dd>16 四边</dd>
+          <dt>C04 padding</dt><dd>16 四边</dd>
+          <dt>页签</dt><dd>120 · 选中「连接」</dd>
+        </dl>
+
+        <h4>对齐与间距</h4>
+        <ul>
+          <li>整宽 DeviceInfo 的左右边 = 40 / 984，与页头、footer 同。</li>
+          <li>下排恰好三张 304：304×3 + 16×2 = 944；与 D03 的排法共用同一列线。</li>
+          <li>三张同高，底部对齐 672；不因为 QR 的留白把 FeatureCard 拉长。</li>
+          <li>C02 的底部 310 → 16 → 326；326 + 346 = 672。C02 内 116 tile 与右侧文字同处 16 padding；协议三色 chip 与设备名称同行右对齐。</li>
+        </ul>
+        <p><b>换态：</b>连不上 / 配对码 / 搜索中时不在这一版式里硬塞错误组件，直接切换下面的“寻找 / 配对”版式。</p>
+      </aside>
+    </div>
+  </div>
+
+  <!-- BOTTOM PANE 3: SEARCHING / PAIRING -->
+  <div class="wire-pane" id="pane-searching" role="tabpanel" aria-labelledby="tab-searching" data-wire-pane="searching" hidden>
+    <div class="layout-grid">
+      <div class="wire-scroll">
+        <div class="bd wire-frame" aria-label="下屏连接页寻找或配对的版式线框">
+          <div class="wire-guides" style="left:40px;top:96px;width:944px;height:576px"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="wire-block" style="left:40px;top:24px;width:944px;height:60px"><span class="wt">H01 · PAGEHEADER · y 24–84</span><span class="wn small">连接与设置 · 未连接 / 等待配对</span></div>
+          <div class="wire-line" style="left:40px;top:96px;width:944px"></div>
+          <div class="wire-caption">y 96 · 2px rule · main y 114</div>
+
+          <div class="wire-block" style="left:40px;top:114px;width:624px;height:558px"><span class="wt">C05 · CONNECTIONSETUPCARD · y 114–672 · pad 16</span><span class="wn">ConnectionSetupCard</span><span class="subline">title · body · BeaconRow 64 · 3 × StepItem 32 · foot</span></div>
+          <div class="wire-block" style="left:680px;top:114px;width:304px;height:558px"><span class="wt">C04 · QRCARD · long · x 680–984</span><span class="wn">扫码下载电脑端</span><span class="subline">304 × 558 · pad 16 · QR 204</span></div>
+
+          <div class="wire-footerwire">
+            <span class="slot s120">概览 · 120</span><span class="slot s120" style="border-width:2px">连接 · 120</span><span class="slot s120">主题 · 120</span><span class="slot grow">KeyHint 组 · 右对齐 · gap 4</span>
+          </div>
+          <span class="wire-margin-label" style="left:8px;top:706px">24</span>
+        </div>
+        <p class="wire-legend"><b>寻找 / 配对：</b>左 624 的向导卡 + 16 gap + 右 304 的长 QR；两者同顶 114、同底 672、同高 558。</p>
+      </div>
+
+      <aside class="layout-side">
+        <h3>主区 · 624 + 16 + 304</h3>
+        <dl class="layout-facts">
+          <dt>主区</dt><dd>y 114–672 · h 558</dd>
+          <dt>C05</dt><dd>x 40–664 · w 624</dd>
+          <dt>gap</dt><dd>16</dd>
+          <dt>C04 long</dt><dd>x 680–984 · w 304</dd>
+          <dt>同高</dt><dd>558</dd>
+          <dt>C05 padding</dt><dd>16 四边</dd>
+          <dt>C04 padding</dt><dd>16 四边</dd>
+          <dt>BeaconRow</dt><dd>64 · max 2 · gap 8</dd>
+          <dt>StepItem</dt><dd>32 高 · 组 gap 12</dd>
+        </dl>
+
+        <h4>共用规则</h4>
+        <ul>
+          <li>“寻找中 / 没有设备 / 配对码错误 / 需要配对码”都用 C05 的同一外框，只换正文、beacon 与步骤；下方 QR 保持同一张卡。</li>
+          <li>BeaconRow 高度不随有无设备变化：空态是一条 64 高的提示条，最多 2 条已发现设备，列表 gap 8。</li>
+          <li>C05 内边 16：title 40；body 后 16 到 beacon 区；再 20 到步骤，步骤组间 12；脚注 margin-top auto。</li>
+          <li>右 QR 长版把内容垂直居中；左右空余 136、136，不拉伸外框。</li>
+          <li>640 栏线没有“中心线”对齐的额外规则：C05 占的 624 = 40 + 624 = 664，正好在 16 gap 前结束。</li>
+        </ul>
+        <p><b>换态：</b>从连接成功切回这一版式时，C02 消失，C05 出现；这是互斥的两种主区结构，不做过渡动画的高度补偿。</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 05 -->
+<section class="rev-section" id="spacing">
+  <div class="sec-head">
+    <div class="rev-num">05</div>
+    <div>
+      <h2>间距不靠猜：每一条都能在表里找到。</h2>
+      <p>4 是基数，但不代表“差 2px 也行”。下面把屏幕、栏、带、卡片、卡内的关系一次写清。任何一条被改掉，都要连带检查表里同组的组件，避免只修一张。</p>
+    </div>
+  </div>
+
+  <div class="rhythm-formula">
+    <div>
+      <h3>Y 轴 / 768</h3>
+      <p>24 + 60 + 12 + 2 + 16 + 558 + 12 + 60 + 24 = 768</p>
+      <small>屏幕顶 · PageHeader · gap · 分隔线 · gap · 主区 · gap · FooterBar · 屏幕底。下屏两页完全共用。</small>
+    </div>
+    <div>
+      <h3>X 轴 / 1024</h3>
+      <p>40 + (12 × 64 + 11 × 16) + 40 = 1024</p>
+      <small>安全边 + 944 理想内容宽 + 安全边。任何“整宽”的组件，比如 DeviceInfoCard，都是 944。</small>
+    </div>
+  </div>
+
+  <table class="spacing-table">
+    <thead><tr><th>关系 / 区域</th><th>值</th><th>说明 / 用在</th></tr></thead>
+    <tbody>
+      <tr><td>屏幕安全边距</td><td>x 40 · y 24</td><td>四边不贴边；内容高 720（y 24 → 744），宽 944。</td></tr>
+      <tr><td>12 列栅格</td><td>12 × 64 · gutter 16</td><td>所有跨栏取整栏；只在 944 内部分配，不引入半档。</td></tr>
+      <tr><td>PageHeader → 分隔线</td><td>12 → 2px rule</td><td>页头带高 60；rule 左右仍贴 40 / 984。</td></tr>
+      <tr><td>分隔线 → 主区</td><td>16</td><td>下屏 main y=114；上下屏共用同一套 header 节奏。</td></tr>
+      <tr><td>主区高度</td><td>558</td><td>所有 bottom 版式都在 y 114–672 内完成。</td></tr>
+      <tr><td>主区 → FooterBar</td><td>12</td><td>FooterBar y=684–744；按钮自身高 60。</td></tr>
+      <tr><td>FooterBar → 屏底</td><td>24</td><td>安全边回到底部；操作带与 header 对称。</td></tr>
+      <tr><td>上屏两列</td><td>544 + 16 + 384</td><td>左列 x 40–584；右列 x 600–984；从 y 190 起算。</td></tr>
+      <tr><td>上屏时钟 → 日期</td><td>16</td><td>clock 区底 396 → date 顶 412；日期底 456。</td></tr>
+      <tr><td>上屏日期 → 摘要卡</td><td>66（弹性）</td><td>摘要底贴 672；不和时钟/日期挤在一起，靠父级布局贴底。</td></tr>
+      <tr><td>上屏右列通知列表</td><td>h 152 · gap 12</td><td>3 张：152 × 3 + 12 × 2 = 480；y 190 → 670。</td></tr>
+      <tr><td>上屏左列底卡</td><td>h 150</td><td>宽 544；摘要区占 dy 522–672；内边 16。</td></tr>
+      <tr><td>B07 栏目标题带</td><td>高 60 → 16</td><td>title 32 + 副行 24（gap 4）→ 内容从 y190 开始。</td></tr>
+      <tr><td>普通卡 padding</td><td>16 × 4 边</td><td>N02 N03 D03 D04 D05 C03 C04；卡内不再套第二层边距。</td></tr>
+      <tr><td>DeviceInfo padding</td><td>16 × 4 边</td><td>C02；116 tile ↔ 文字列 gap 16。</td></tr>
+      <tr><td>ConnectionSetup padding</td><td>16 × 4 边</td><td>C05；与其它容器同档，不另设大 padding。</td></tr>
+      <tr><td>OSD padding</td><td>16 × 4 边</td><td>384 × 96；label / bar / pct 三件 gap 12；bar 高 16。</td></tr>
+      <tr><td>卡片头部</td><td>h 52 → gap 12</td><td>D03–D05：52 tile + gap 12 + title 32/32 / sub 20/20；两行合计 52，与图标垂直居中。</td></tr>
+      <tr><td>D03 卡内</td><td>96 ring + gap 16 + 余宽</td><td>InfoStack 3 行、行高 28、行 gap 8；内容区从 pad 16 起。</td></tr>
+      <tr><td>InfoRow（inline）</td><td>104 标签列 · gap 12</td><td>行高 28；组内行 gap 4；不用冒号对齐冒充列对齐。</td></tr>
+      <tr><td>PageTabs</td><td>120 × 60 · gap 8</td><td>从 x40 起两个；选中下划线在 pad 内，不改变总高。</td></tr>
+      <tr><td>主题按钮</td><td>120 × 60 · pad 16</td><td>与页签同尺寸；色块 18 + gap 8 + 文案；紧跟在两个页签后，主题右沿 x=416。</td></tr>
+      <tr><td>主题 → KeyHint</td><td>31.55（flex 余量）</td><td>右组左沿 x=447.55、右沿 x=984；KeyHint 项间 gap 4 为这段留白腾出 16。</td></tr>
+      <tr><td>KeyHint</td><td>键帽 h 32 · pad 4</td><td>键帽 ↔ 说明 8；Footer 中项间 gap 4；组右对齐到 984。</td></tr>
+      <tr><td>上屏 Y 清消息</td><td>右对齐到 984 · y 684–744</td><td>放在上屏右下角，单独右对齐；只显示这一项，有消息时出现。</td></tr>
+      <tr><td>C05 内部阶梯</td><td>16 → 8 → 16 → 20 → 12</td><td>padding16 · title→body 8 · body→BeaconRow 16 · BeaconRow→步骤 20 · 步骤间 12。</td></tr>
+      <tr><td>OSD 位置</td><td>384 × 96 · 屏幕居中</td><td>x 320；y 336–432，中心对齐下屏垂直中点 384。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="closing-grid" style="margin-top:22px">
+    <div class="closing-card">
+      <h3>你的内边距约定，已经写进每个组件</h3>
+      <ol>
+        <li><b>容器默认 16。</b>N02、N03、D03–D05、C01–C05、O01 都是四边 16；C02 / C05 / OSD 不再用 20 / 24。</li>
+        <li><b>微型控件例外：</b>B02 图标块 8、B03 Chip 4、B05 键帽 4；它们不是容器。H02 已是无框纯字标，没有内边距。AppBadge 无内边距。</li>
+        <li><b>居中对齐：</b>EmptyState、二维码卡、OSD 都是四边 16；上下相等、左右相等。Ring 的数字不加“右 4px 光学补偿”。</li>
+        <li><b>左对齐：</b>左、上、下一致；这稿所有左对齐正文也做到四边同值，没有为了 <code>drawText(x+4)</code> 而塞一个特例 padding。</li>
+        <li><b>测量口径：</b>从边框内沿量到 <b>line box</b>，不是量到字形墨迹。顶部 4px 的装饰条不算内容；它不改变卡的 padding token。</li>
+        <li><b>版式区域例外：</b>PageHeader 不是带描边的盒子，用 40/24 安全边和 12/16 带间节奏对齐，不强行套 16 box padding。</li>
+      </ol>
+    </div>
+    <div class="closing-card">
+      <h3>父子分工：父容器给 gap，子元素不带外边距</h3>
+      <ul>
+        <li>相邻兄弟一律由父级 flex/grid 的 gap 给：通知列表 <b>12</b>；卡片网格 <b>16</b>；页签 <b>8</b>；Footer 的 KeyHint 项 <b>4</b>。</li>
+        <li>组件不猜自己落在哪里：N02 不写 <code>margin-bottom</code>，C05 不写 <code>margin-top</code>，C04 不因为在上屏或下屏而改 padding。</li>
+        <li>唯一“推到底”的是 C05 的 footnote：容器内 <code>margin-top:auto</code> 贴到 16 的底边，外框和外部 gap 都不变。</li>
+        <li>同行里的图标块 ↔ 文字用 <b>12</b> gap；按钮里 icon ↔ 文本用 <b>8</b>；不要在每处手写 x 偏移。</li>
+        <li>如果某个尺寸放不下，先调整同组更高的角色（字号 / 高度 / 措辞），不要只给自己加一个 2px。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 06 -->
+<section class="rev-section" id="review">
+  <div class="sec-head">
+    <div class="rev-num">06</div>
+    <div>
+      <h2>不用写报告：按编号说想改哪。</h2>
+      <p>这版是供你逐项打回票的提案，不是定稿。看到不合适的，就给编号、位置和你想要的方向；不必解释设计原则，也不用每条都覆盖。</p>
+    </div>
+  </div>
+
+  <div class="closing-grid">
+    <div class="closing-card">
+      <h3>建议的审核顺序</h3>
+      <ol>
+        <li><b>01 基础约定</b>：间距阶梯、文字角色、图标块尺寸、颜色角色。这里一改，后面会成组跟着动；先看它最省时间。</li>
+        <li><b>02 组件</b>：25 张样张，挑你看得顺的 / 不顺的。每张下的「需要你拍板」是我想听的回答；「现状」只是原实现定位，不需要逐行批代码。</li>
+        <li><b>03–04 版式</b>：只看线框和右边的事实表，不看示例文本。位置、gap、对齐有意见直接说，例如「上屏两列之间要 24」。</li>
+        <li><b>05 间距</b>：如果尺寸彼此对不上，来这页查；发现矛盾也不用客气。</li>
+      </ol>
+    </div>
+
+    <div class="closing-card">
+      <h3>一条意见，给我这几行就够</h3>
+      <button class="copy-btn" id="copy-template" type="button">复制意见模板</button>
+      <pre class="comment-template" id="comment-template">组件 / 位置：
+看到：
+想改成：
+影响 / 备注（可省）：</pre>
+      <p>例子：「D03：看到环 96、信息列偏紧。想改成 环 88 / 信息列 156，内边保持 16。影响：三种硬件卡都跟着改。」也可以只说「B02：图标块有点大」。</p>
+    </div>
+  </div>
+
+  <div class="closing-grid" style="margin-top:18px">
+    <div class="closing-card">
+      <h3>不用客气的几种说法</h3>
+      <ul>
+        <li><b>整体方向：</b>「这个卡片味太重 / 不够紧凑」——我会把它翻译成 token 层面的调整，再给受影响清单。</li>
+        <li><b>尺寸：</b>「N02 标题 28 → 26，其余不动，预览仍然单行」。</li>
+        <li><b>对齐：</b>「上屏摘要卡不要 544，跟时钟左边对齐就好，改 480」。</li>
+        <li><b>去掉：</b>「O02 的 X 重搜只在有电脑时出现，其余时候空着就好」。</li>
+        <li><b>配色：</b>「先不定，等我给参考图」——这轮颜色角色已经独立，可以后补。</li>
+      </ul>
+    </div>
+    <div class="closing-card">
+      <h3>采纳与实现</h3>
+      <ul>
+        <li>2026-12-17 已按本轮意见定稿 v0.3，并写入 <code>device/src/ui_kit.h</code>、<code>device/src/ui_kit.cpp</code> 与 <code>device/src/app.cpp</code>。</li>
+        <li>按钮、图标块、chip、HeaderChip、SectionHeading、PageHeader 等已抽成可复用元素；间距、字号、阴影规则都在同一套 token 下。</li>
+        <li>重新用真实 <code>App::draw</code> 离屏渲染了 102 张界面，见 <a href="../index.html">实现后的全界面审阅台</a>。改动前的截图留在 <a href="../baseline/index.html">基线归档</a>。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="rev-footer">
+  <span>BananaDeck · UI system review v0.3 · 2026-12-17</span>
+  <span>基线 <code>main @ 7340613</code> · <a href="../index.html">上一轮：全界面审阅台</a></span>
+  <span>v0.3 规范已实现 · 显示的是规范样张</span>
+</footer>
+
+</main>
+<script src="review.js"></script>
+</body>
+</html>
