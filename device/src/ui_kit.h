@@ -94,6 +94,8 @@ int headerChip(Canvas& c, int x, int y, const std::string& text,
 // Button: 60 high, 16px horizontal inset. Selected uses accent border,
 // surface2 fill, accent label and a bottom inset bar.
 void button(Canvas& c, int x, int y, const std::string& label, bool selected);
+// The theme button grows with the active theme label (CJK names need more width).
+int themeButtonWidth(Canvas& c, const std::string& label);
 void themeButton(Canvas& c, int x, int y, const std::string& label);
 
 // Key hint: 32-high keycap (min width 36) + 8 gap + 20/24 action label.

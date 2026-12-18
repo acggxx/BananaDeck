@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": "my-theme",
+  "version": "1.0.0",
+  "name": {
+    "zh": "我的主题",
+    "en": "My Theme"
+  },
+  "author": "your-github-id",
+  "description": "一句话介绍你的主题风格",
+  "min_app_version": "1.0.1",
+  "base": "black",
+  "colors": {
+    "bg": "#10141A",
+    "bg_top": "#10141A",
+    "bg_bot": "#18202B",
+    "surface": "#1A222D",
+    "surface2": "#222C3A",
+    "surface3": "#2C384A",
+    "accent": "#38BDF8",
+    "accent_soft": "#16324A",
+    "text": "#F1F5F9",
+    "text_dim": "#CBD5E1",
+    "text_faint": "#94A3B8",
+    "line": "#334155",
+    "border": "#475569",
+    "shadow": "#090C10",
+    "ok": "#34D399",
+    "blue": "#60A5FA",
+    "warn": "#FBBF24",
+    "err": "#F87171",
+    "on_accent": "#0B1117"
+  },
+  "style": {
+    "radius": 0,
+    "border_width": 2,
+    "shadow_offset": 4,
+    "shadow_enabled": true,
+    "accent_bar_height": 5
+  },
+  "background": {
+    "type": "solid"
+  }
+}

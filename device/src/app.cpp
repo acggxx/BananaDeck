@@ -77,6 +77,17 @@ std::string notifyBadgeGlyph(const std::string& app) {
   return isEn() ? "N" : "通";
 }
 
+// App badge: follows the active theme's corner radius (square for built-ins).
+void drawBadge(Canvas& c, int x, int y, int size, Color fill) {
+  const int r = (theme::STYLE.radius > 0) ? std::min(std::max(2, theme::STYLE.radius / 2), 8) : 0;
+  if (r > 0) {
+    c.roundRectBorder(x, y, size, size, r, 2, theme::BORDER, fill);
+  } else {
+    c.fillRect(x, y, size, size, theme::BORDER);
+    c.fillRect(x + 2, y + 2, size - 4, size - 4, fill);
+  }
+}
+
 std::string hostName(const State& st) {
   if (!st.pc_name.empty()) return st.pc_name;
   if (!st.sys_host.empty()) return st.sys_host;
@@ -338,254 +349,444 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
 
   ui::divider(c, ui::RuleY);
 
+  if (theme::LAYOUT.topPreset == "clock_center") {
+    drawTopClockCenter(c, st, dt, now, epochNow);
+    return;
+  }
+  const bool showClock = theme::LAYOUT.topShowClock;
+  const bool showMessages = theme::LAYOUT.topShowMessages;
+  const bool showStatus = theme::LAYOUT.topShowStatus;
+
   const int LX = ui::Margin, LW = kTopLeftW;
   const int RX = LX + LW + ui::Gutter, RW = ui::Right - RX;
   constexpr int NotifyY = ui::MainY + 76;  // 190
   constexpr int NotifyGap = ui::Space8;
   constexpr int NotifyH = 162;
   constexpr int NotifyBottom = NotifyY + 3 * NotifyH + 2 * NotifyGap;
-  ui::sectionHeading(c, LX, ui::MainY, LW, T("本地时间", "Local time"));
+  if (showClock) {
+    ui::sectionHeading(c, LX, ui::MainY, LW, T("本地时间", "Local time"));
 
-  const int count = int(st.notifies.size());
-  std::string meta = T("暂无新消息", "No new messages");
-  Color metaColor = theme::TEXT_FAINT;
-  if (count > 0) {
-    meta = "QQ " + std::to_string(st.unread_qq) + " · " + T("微信 ", "WeChat ") +
-           std::to_string(st.unread_wechat) + " · Discord " + std::to_string(st.unread_discord);
-    metaColor = theme::ACCENT;
+    // H03 — clock and date. Seconds are intentionally absent.
+    char hm[16];
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", dt.hour, dt.min);
+    int size = 206;
+    while (size > 140 && c.textWidth(FONT_LATIN, size, hm) > LW) size -= 4;
+    c.text(FONT_LATIN, size, LX, 190, theme::TEXT, hm);
+    const std::string date = dateText(dt);
+    c.textEllipsis(FONT_LATIN, 40, LX, 412, LW, theme::TEXT, date, 0);
   }
-  ui::sectionHeading(c, RX, ui::MainY, RW, T("消息", "Messages"), meta, metaColor);
 
-  // H03 — clock and date. Seconds are intentionally absent.
-  char hm[16];
-  std::snprintf(hm, sizeof(hm), "%02d:%02d", dt.hour, dt.min);
-  int size = 206;
-  while (size > 140 && c.textWidth(FONT_LATIN, size, hm) > LW) size -= 4;
-  c.text(FONT_LATIN, size, LX, 190, theme::TEXT, hm);
-  const std::string date = dateText(dt);
-  c.textEllipsis(FONT_LATIN, 40, LX, 412, LW, theme::TEXT, date, 0);
+  if (showStatus) {
+    // C01 — connection summary, bottom-aligned with the last notification card.
+    {
+      const int px = LX, py = NotifyBottom - 150, pw = LW, ph = 150;
+      ui::surface(c, px, py, pw, ph, theme::SURFACE, theme::BORDER, true);
+      const Color dot = conn ? theme::OK : (denied ? theme::ERR : theme::WARN);
+      ui::topAccent(c, px, py, pw, dot);
 
-  // C01 — connection summary, bottom-aligned with the last notification card.
-  {
-    const int px = LX, py = NotifyBottom - 150, pw = LW, ph = 150;
-    ui::surface(c, px, py, pw, ph, theme::SURFACE, theme::BORDER, true);
-    const Color dot = conn ? theme::OK : (denied ? theme::ERR : theme::WARN);
-    ui::topAccent(c, px, py, pw, dot);
+      std::string l1, l2, l3;
+      if (conn) {
+        l1 = T("已连接 · ", "Connected · ") + hostName(st);
+        l2 = T("电脑已运行 ", "PC up ") + fmtUptime(st.uptime) +
+             T(" · 状态每秒刷新", " · refreshing every second");
+        l3 = T("按 A 查看连接与设置", "Press A for connection & settings");
+      } else if (st.denied) {
+        l1 = T("配对码不正确", "Wrong pairing code");
+        l2 = T("请在掌机 token.txt 中填写电脑端配对码后重启",
+               "Put the PC's pairing code in token.txt, then restart");
+        l3 = T("按 A 查看连接说明", "Press A for connection help");
+      } else {
+        l1 = T("正在寻找电脑…", "Looking for your PC…");
+        l2 = T("请确认电脑端 BananaDeck 已启动并在同一 Wi-Fi",
+               "Make sure BananaDeck PC runs on the same Wi-Fi");
+        l3 = T("按 A 查看连接说明", "Press A for connection help");
+      }
+      const int ix = px + 18, iw = pw - 36;
+      c.fillRect(ix, py + 18 + (36 - 12) / 2, 12, 12, dot);
+      c.textEllipsis(FONT_LATIN, 28, ix + 24, py + 18, iw - 24, theme::TEXT, l1, 0);
+      c.textEllipsis(FONT_LATIN, 22, ix, py + 18 + 36 + 12, iw, theme::TEXT_DIM, l2, 0);
+      c.textEllipsis(FONT_LATIN, 20, ix, py + 18 + 36 + 12 + 30 + 12, iw,
+                     theme::TEXT_FAINT, l3, 0);
+    }
+  }
 
-    std::string l1, l2, l3;
-    if (conn) {
-      l1 = T("已连接 · ", "Connected · ") + hostName(st);
-      l2 = T("电脑已运行 ", "PC up ") + fmtUptime(st.uptime) +
-           T(" · 状态每秒刷新", " · refreshing every second");
-      l3 = T("按 A 查看连接与设置", "Press A for connection & settings");
-    } else if (st.denied) {
-      l1 = T("配对码不正确", "Wrong pairing code");
-      l2 = T("请在掌机 token.txt 中填写电脑端配对码后重启",
-             "Put the PC's pairing code in token.txt, then restart");
-      l3 = T("按 A 查看连接说明", "Press A for connection help");
+  if (showMessages) {
+    const int count = int(st.notifies.size());
+    std::string meta = T("暂无新消息", "No new messages");
+    Color metaColor = theme::TEXT_FAINT;
+    if (count > 0) {
+      meta = "QQ " + std::to_string(st.unread_qq) + " · " + T("微信 ", "WeChat ") +
+             std::to_string(st.unread_wechat) + " · Discord " + std::to_string(st.unread_discord);
+      metaColor = theme::ACCENT;
+    }
+    ui::sectionHeading(c, RX, ui::MainY, RW, T("消息", "Messages"), meta, metaColor);
+
+    // N02 / N03 — notifications.
+    if (count == 0) {
+      const int ex = RX, ey = NotifyY, ew = RW, eh = 284;
+      ui::surface(c, ex, ey, ew, eh, theme::SURFACE, theme::BORDER, true);
+      ui::topAccent(c, ex, ey, ew, theme::LINE);
+
+      const std::string t1 = T("暂无新消息", "No new messages");
+      const std::string t2 = T("QQ / 微信 / Discord 消息会出现在这里",
+                               "QQ / WeChat / Discord messages show up here");
+      const std::string t3 = T("电脑端开启通知权限即可同步", "Allow notifications on the PC to sync");
+      const int innerX = ex + 18, innerW = ew - 36;
+      const int bodyW = innerW;
+      const auto lines = c.wrapText(FONT_LATIN, 22, bodyW, t2, 2);
+      const int bodyH = int(lines.size()) * 30;
+      const int totalH = 48 + 12 + 32 + 8 + bodyH + 8 + 24;
+      int ty = ey + 18 + (eh - 36 - totalH) / 2;
+      ui::icon(c, ui::Icon::Chat, ex + ew / 2, ty + 24, 48, theme::TEXT_FAINT, theme::SURFACE);
+      ty += 48 + 12;
+      c.textEllipsis(FONT_LATIN, 28, innerX, ty, innerW, theme::TEXT, t1, 1);
+      ty += 32 + 8;
+      for (const auto& line : lines) {
+        c.textEllipsis(FONT_LATIN, 22, innerX, ty, innerW, theme::TEXT_DIM, line, 1);
+        ty += 30;
+      }
+      ty += 8;
+      c.textEllipsis(FONT_LATIN, 20, innerX, ty, innerW, theme::TEXT_FAINT, t3, 1);
     } else {
-      l1 = T("正在寻找电脑…", "Looking for your PC…");
-      l2 = T("请确认电脑端 BananaDeck 已启动并在同一 Wi-Fi",
-             "Make sure BananaDeck PC runs on the same Wi-Fi");
-      l3 = T("按 A 查看连接说明", "Press A for connection help");
+      const int cw = RW, ch = NotifyH, gap = NotifyGap;
+      const int shown = std::min(3, count);
+      for (int i = 0; i < shown; ++i) {
+        const Notify& n = st.notifies[size_t(i)];
+        const int cy = NotifyY + i * (ch + gap);
+        const bool newest = (i == 0);
+        const bool flash = newest && now < flashUntil;
+        const Color ac = notifyAppColor(n.app);
+        ui::surface(c, RX, cy, cw, ch, flash ? theme::SURFACE2 : theme::SURFACE,
+                    flash ? theme::ACCENT : theme::BORDER, true);
+        ui::topAccent(c, RX, cy, cw, ac);
+
+        const int ax = RX + 18, ay = cy + 18, asz = 44;
+        drawBadge(c, ax, ay, asz, ac);
+        const std::string glyph = notifyBadgeGlyph(n.app);
+        ui::textCenter(c, 24, ax + 2, ay + 2, asz - 4, asz - 4, rgb(0xFFFFFF), glyph);
+
+        const std::string name = notifyAppName(n.app);
+        const int nlh = c.fontLineHeight(FONT_LATIN, 24);
+        c.text(FONT_LATIN, 24, ax + asz + 12, ay + (asz - nlh) / 2, theme::TEXT, name);
+        const std::string ago = timeAgo(n.ts, epochNow);
+        const int aw = c.textWidth(FONT_LATIN, 18, ago);
+        const int alh = c.fontLineHeight(FONT_LATIN, 18);
+        c.text(FONT_LATIN, 18, RX + cw - 18 - aw, ay + (asz - alh) / 2, theme::TEXT_FAINT, ago);
+
+        c.textEllipsis(FONT_LATIN, 28, RX + 18, cy + 68, cw - 36, theme::TEXT, n.title, 0);
+        if (!n.body.empty())
+          c.paragraph(FONT_LATIN, 22, RX + 18, cy + 102, cw - 36, 26, theme::TEXT_DIM, n.body, 2);
+      }
     }
-    const int ix = px + 18, iw = pw - 36;
-    c.fillRect(ix, py + 18 + (36 - 12) / 2, 12, 12, dot);
-    c.textEllipsis(FONT_LATIN, 28, ix + 24, py + 18, iw - 24, theme::TEXT, l1, 0);
-    c.textEllipsis(FONT_LATIN, 22, ix, py + 18 + 36 + 12, iw, theme::TEXT_DIM, l2, 0);
-    c.textEllipsis(FONT_LATIN, 20, ix, py + 18 + 36 + 12 + 30 + 12, iw,
-                   theme::TEXT_FAINT, l3, 0);
-  }
-
-  // N02 / N03 — notifications.
-  if (count == 0) {
-    const int ex = RX, ey = NotifyY, ew = RW, eh = 284;
-    ui::surface(c, ex, ey, ew, eh, theme::SURFACE, theme::BORDER, true);
-    ui::topAccent(c, ex, ey, ew, theme::LINE);
-
-    const std::string t1 = T("暂无新消息", "No new messages");
-    const std::string t2 = T("QQ / 微信 / Discord 消息会出现在这里",
-                             "QQ / WeChat / Discord messages show up here");
-    const std::string t3 = T("电脑端开启通知权限即可同步", "Allow notifications on the PC to sync");
-    const int innerX = ex + 18, innerW = ew - 36;
-    const int bodyW = innerW;
-    const auto lines = c.wrapText(FONT_LATIN, 22, bodyW, t2, 2);
-    const int bodyH = int(lines.size()) * 30;
-    const int totalH = 48 + 12 + 32 + 8 + bodyH + 8 + 24;
-    int ty = ey + 18 + (eh - 36 - totalH) / 2;
-    ui::icon(c, ui::Icon::Chat, ex + ew / 2, ty + 24, 48, theme::TEXT_FAINT, theme::SURFACE);
-    ty += 48 + 12;
-    c.textEllipsis(FONT_LATIN, 28, innerX, ty, innerW, theme::TEXT, t1, 1);
-    ty += 32 + 8;
-    for (const auto& line : lines) {
-      c.textEllipsis(FONT_LATIN, 22, innerX, ty, innerW, theme::TEXT_DIM, line, 1);
-      ty += 30;
-    }
-    ty += 8;
-    c.textEllipsis(FONT_LATIN, 20, innerX, ty, innerW, theme::TEXT_FAINT, t3, 1);
-  } else {
-    const int cw = RW, ch = NotifyH, gap = NotifyGap;
-    const int shown = std::min(3, count);
-    for (int i = 0; i < shown; ++i) {
-      const Notify& n = st.notifies[size_t(i)];
-      const int cy = NotifyY + i * (ch + gap);
-      const bool newest = (i == 0);
-      const bool flash = newest && now < flashUntil;
-      const Color ac = notifyAppColor(n.app);
-      ui::surface(c, RX, cy, cw, ch, flash ? theme::SURFACE2 : theme::SURFACE,
-                  flash ? theme::ACCENT : theme::BORDER, true);
-      ui::topAccent(c, RX, cy, cw, ac);
-
-      const int ax = RX + 18, ay = cy + 18, asz = 44;
-      c.fillRect(ax, ay, asz, asz, theme::BORDER);
-      c.fillRect(ax + 2, ay + 2, asz - 4, asz - 4, ac);
-      const std::string glyph = notifyBadgeGlyph(n.app);
-      ui::textCenter(c, 24, ax + 2, ay + 2, asz - 4, asz - 4, rgb(0xFFFFFF), glyph);
-
-      const std::string name = notifyAppName(n.app);
-      const int nlh = c.fontLineHeight(FONT_LATIN, 24);
-      c.text(FONT_LATIN, 24, ax + asz + 12, ay + (asz - nlh) / 2, theme::TEXT, name);
-      const std::string ago = timeAgo(n.ts, epochNow);
-      const int aw = c.textWidth(FONT_LATIN, 18, ago);
-      const int alh = c.fontLineHeight(FONT_LATIN, 18);
-      c.text(FONT_LATIN, 18, RX + cw - 18 - aw, ay + (asz - alh) / 2, theme::TEXT_FAINT, ago);
-
-      c.textEllipsis(FONT_LATIN, 28, RX + 18, cy + 68, cw - 36, theme::TEXT, n.title, 0);
-      if (!n.body.empty())
-        c.paragraph(FONT_LATIN, 22, RX + 18, cy + 102, cw - 36, 26, theme::TEXT_DIM, n.body, 2);
+    if (count > 0) {
+      const int hw = ui::keyHintWidth(c, "Y", T("清除消息", "Clear"));
+      ui::keyHint(c, ui::Right - hw, 720, "Y", T("清除消息", "Clear"), theme::TEXT, theme::TEXT_DIM);
     }
   }
-  if (count > 0) {
+}
+
+void App::drawTopClockCenter(Canvas& c, const State& st, const DateTime& dt, double now,
+                             double epochNow) {
+  constexpr int PanelW = 1024;
+  if (theme::LAYOUT.topShowClock) {
+    char hm[16], ss[8];
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", dt.hour, dt.min);
+    std::snprintf(ss, sizeof(ss), "%02d", dt.sec);
+    int size = 240;
+    const int sw = c.textWidth(FONT_LATIN, 64, ss);
+    int tw = c.textWidth(FONT_LATIN, size, hm);
+    while (size > 120 && tw + 18 + sw > 880) {
+      size -= 8;
+      tw = c.textWidth(FONT_LATIN, size, hm);
+    }
+    const int totalW = tw + 18 + sw;
+    const int tx = (PanelW - totalW) / 2;
+    const int ty = 150;
+    c.text(FONT_LATIN, size, tx, ty, theme::TEXT, hm);
+    c.text(FONT_LATIN, 64, tx + tw + 18, ty + 128, theme::ACCENT, ss);
+
+    const std::string date = dateText(dt);
+    const int dw = c.textWidth(FONT_LATIN, 40, date);
+    c.text(FONT_LATIN, 40, (PanelW - dw) / 2, 430, theme::TEXT_DIM, date);
+  }
+
+  const bool showMessages = theme::LAYOUT.topShowMessages;
+  const bool showStatus = theme::LAYOUT.topShowStatus;
+  if (showMessages && !st.notifies.empty()) {
+    const Notify& n = st.notifies.front();
+    const int bx = 112, by = 516, bw = 800, bh = 160;
+    const Color ac = notifyAppColor(n.app);
+    const bool flash = now < flashUntil;
+    ui::surface(c, bx, by, bw, bh, flash ? theme::SURFACE2 : theme::SURFACE,
+                flash ? theme::ACCENT : theme::BORDER, true);
+    ui::topAccent(c, bx, by, bw, ac);
+
+    const int ax = bx + 18, ay = by + 18, asz = 44;
+    drawBadge(c, ax, ay, asz, ac);
+    const std::string glyph = notifyBadgeGlyph(n.app);
+    ui::textCenter(c, 24, ax + 2, ay + 2, asz - 4, asz - 4, rgb(0xFFFFFF), glyph);
+
+    const std::string name = notifyAppName(n.app);
+    const int nlh = c.fontLineHeight(FONT_LATIN, 24);
+    c.text(FONT_LATIN, 24, ax + asz + 12, ay + (asz - nlh) / 2, theme::TEXT, name);
+    const std::string ago = timeAgo(n.ts, epochNow);
+    const int aw = c.textWidth(FONT_LATIN, 18, ago);
+    const int alh = c.fontLineHeight(FONT_LATIN, 18);
+    c.text(FONT_LATIN, 18, bx + bw - 18 - aw, ay + (asz - alh) / 2, theme::TEXT_FAINT, ago);
+
+    c.textEllipsis(FONT_LATIN, 28, bx + 18, by + 68, bw - 36, theme::TEXT, n.title, 0);
+    if (!n.body.empty())
+      c.paragraph(FONT_LATIN, 22, bx + 18, by + 100, bw - 36, 26, theme::TEXT_DIM, n.body, 2);
+
     const int hw = ui::keyHintWidth(c, "Y", T("清除消息", "Clear"));
     ui::keyHint(c, ui::Right - hw, 720, "Y", T("清除消息", "Clear"), theme::TEXT, theme::TEXT_DIM);
+    return;
+  }
+
+  if (!showStatus) return;
+  const bool conn = st.connected;
+  const int bx = 192, by = 548, bw = 640, bh = 88;
+  ui::surface(c, bx, by, bw, bh, theme::SURFACE, theme::BORDER, true);
+  const Color tone = conn ? theme::OK : (st.denied ? theme::ERR : theme::WARN);
+  ui::topAccent(c, bx, by, bw, tone);
+  const int ix = bx + 18, iw = bw - 36;
+  c.fillRect(ix, by + (bh - 12) / 2, 12, 12, tone);
+  std::string msg;
+  if (conn) {
+    msg = T("已连接 · ", "Connected · ") + hostName(st) + " · " + fmtUptime(st.uptime);
+  } else if (st.denied) {
+    msg = T("配对码不正确 · 按 A 查看连接说明", "Wrong pairing code · Press A for help");
+  } else {
+    msg = T("正在寻找电脑… 按 A 查看连接说明", "Looking for your PC… Press A for help");
+  }
+  const int lh = c.fontLineHeight(FONT_LATIN, 24);
+  c.textEllipsis(FONT_LATIN, 24, ix + 24, by + (bh - lh) / 2, iw - 24, theme::TEXT_DIM, msg, 0);
+}
+
+void App::drawCpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  rows.push_back({T("温度", "Temp"), tempText(st.has_cpu_temp, st.cpu_temp)});
+  if (st.has_cpu_freq) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%.2f GHz", st.cpu_freq);
+    rows.push_back({T("频率", "Clock"), buf});
+  } else {
+    rows.push_back({T("频率", "Clock"), "--"});
+  }
+  rows.push_back({T("核心", "Cores"),
+                  st.cores.empty() ? std::string("--")
+                                   : (std::to_string(st.cores.size()) + T(" 核", " cores"))});
+  std::string chip = tempText(st.has_cpu_temp, st.cpu_temp);
+  bool chipOk = !(st.has_cpu_temp && st.cpu_temp >= 80.0);
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ui::Icon::Chip, "CPU", T("处理器", "Processor"), theme::ACCENT,
+                st.has_cpu_pct, st.cpu_pct, chip, chipOk, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ui::Icon::Chip, "CPU", T("处理器", "Processor"), theme::ACCENT,
+                  st.has_cpu_pct, st.cpu_pct, chip, chipOk, rows);
+}
+
+void App::drawMemWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  if (st.has_mem) {
+    rows.push_back({T("已用", "Used"), fmtBytes(st.mem_used)});
+    rows.push_back({T("可用", "Free"),
+                    fmtBytes(st.mem_total > st.mem_used ? st.mem_total - st.mem_used : 0)});
+    rows.push_back({T("总量", "Total"), fmtBytes(st.mem_total)});
+  } else {
+    rows.push_back({T("已用", "Used"), "--"});
+    rows.push_back({T("可用", "Free"), "--"});
+    rows.push_back({T("总量", "Total"), "--"});
+  }
+  std::string chip = st.has_mem ? fmtBytes(st.mem_total) : "--";
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ui::Icon::Memory, T("内存", "RAM"), "RAM", theme::BLUE,
+                st.has_mem, st.mem_pct, chip, st.has_mem, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ui::Icon::Memory, T("内存", "RAM"), "RAM", theme::BLUE,
+                  st.has_mem, st.mem_pct, chip, st.has_mem, rows);
+}
+
+void App::drawGpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  rows.push_back({T("温度", "Temp"), tempText(st.has_gpu_temp, st.gpu_temp)});
+  rows.push_back({T("显存", "VRAM"), st.has_gpu_mem ? fmtBytes(st.gpu_used) : "--"});
+  rows.push_back({T("总量", "Total"), st.gpu_total ? fmtBytes(st.gpu_total) : "--"});
+  std::string chip = tempText(st.has_gpu_temp, st.gpu_temp);
+  bool chipOk = !(st.has_gpu_temp && st.gpu_temp >= 83.0);
+  std::string sub = st.gpu_name.empty() ? T("显卡", "Graphics") : st.gpu_name;
+  const std::string pre = "NVIDIA GeForce ";
+  if (sub.rfind(pre, 0) == 0) sub = sub.substr(pre.size());
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ui::Icon::Gpu, "GPU", sub, theme::OK,
+                st.has_gpu_pct, st.gpu_pct, chip, chipOk, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ui::Icon::Gpu, "GPU", sub, theme::OK,
+                  st.has_gpu_pct, st.gpu_pct, chip, chipOk, rows);
+}
+
+void App::drawNetWidget(Canvas& c, const State& st, int x, int y, int w, int h) {
+  ui::surface(c, x, y, w, h, theme::SURFACE, theme::BORDER, true);
+  ui::topAccent(c, x, y, w, theme::BLUE);
+  drawCardHeader(c, x, y, w, ui::Icon::Network, T("网络", "Network"),
+                 T("实时流量", "Live traffic"), theme::BLUE, T("60 秒窗口", "60s window"), true);
+
+  const int lx = x + 18;
+  const int statGap = 24;
+  const int colW = (w - 36 - statGap) / 2;
+  const int ux = lx + colW + statGap;
+  const int labelY = y + 78;
+  const int valueY = labelY + 24 + 4;
+  c.fillRect(lx, labelY + 6, 12, 12, theme::BLUE);
+  c.text(FONT_LATIN, 20, lx + 20, labelY, theme::TEXT_FAINT, T("下载", "Down"));
+  std::string dv = st.has_net ? fmtSpeed(st.net_down) : "--";
+  int dsz = 34;
+  while (dsz > 24 && c.textWidth(FONT_LATIN, dsz, dv) > colW) dsz -= 2;
+  c.textEllipsis(FONT_LATIN, dsz, lx, valueY, colW, theme::TEXT, dv, 0);
+
+  c.fillRect(ux, labelY + 6, 12, 12, theme::WARN);
+  c.text(FONT_LATIN, 20, ux + 20, labelY, theme::TEXT_FAINT, T("上传", "Up"));
+  std::string uv = st.has_net ? fmtSpeed(st.net_up) : "--";
+  int usz = 34;
+  while (usz > 24 && c.textWidth(FONT_LATIN, usz, uv) > colW) usz -= 2;
+  c.textEllipsis(FONT_LATIN, usz, ux, valueY, colW, theme::TEXT, uv, 0);
+
+  if (st.has_net) {
+    // Both traces share one scale so a 18x difference in magnitude is visible.
+    double sparkMax = 1.0;
+    for (double v : downHist) sparkMax = std::max(sparkMax, v);
+    for (double v : upHist) sparkMax = std::max(sparkMax, v);
+    const int sparkH = 40;
+    const int sparkY = y + h - ui::Inset - sparkH;
+    drawSpark(c, lx, sparkY, w - 36, sparkH, downHist, theme::BLUE, sparkMax);
+    drawSpark(c, lx, sparkY, w - 36, sparkH, upHist, theme::WARN, sparkMax);
+  }
+}
+
+void App::drawSysWidget(Canvas& c, const State& st, int x, int y, int w, int h) {
+  ui::surface(c, x, y, w, h, theme::SURFACE, theme::BORDER, true);
+  ui::topAccent(c, x, y, w, theme::ACCENT);
+  drawCardHeader(c, x, y, w, ui::Icon::System, T("系统", "System"),
+                 T("电脑环境", "PC environment"), theme::ACCENT,
+                 st.sys_os.empty() ? std::string("--") : st.sys_os, true);
+
+  std::string batt = "--";
+  if (st.has_batt) {
+    batt = std::to_string(st.batt_pct) + "% · " +
+           (st.batt_full ? T("已充满", "Full")
+                         : (st.batt_charging ? T("充电中", "Charging") : T("放电中", "On battery")));
+  }
+  std::string values[3] = {
+      st.sys_fg.empty() ? std::string("--") : st.sys_fg,
+      st.uptime ? fmtUptime(st.uptime) : std::string("--"),
+      batt,
+  };
+  std::string labels[3] = {T("当前前台", "Foreground"), T("运行时间", "Uptime"),
+                           T("掌机电量", "Battery")};
+  const int rowsTop = y + h - 18 - 92;
+  for (int i = 0; i < 3; ++i) {
+    const int rowY = rowsTop + i * 32;
+    c.textEllipsis(FONT_LATIN, 20, x + 18, rowY + 1, 104, theme::TEXT_FAINT, labels[i], 0);
+    c.textEllipsis(FONT_LATIN, 24, x + 134, rowY, w - 18 - 134, theme::TEXT, values[i], 0);
   }
 }
 
 void App::drawOverview(Canvas& c, const State& st, double epochNow) {
   (void)epochNow;
+  auto drawWidgets = [&](const std::vector<WidgetSpec>& list) {
+    for (const auto& ws : list) {
+      if (!ws.visible || ws.w <= 0 || ws.h <= 0) continue;
+      const int wy = BY + ws.y;
+      if (ws.type == "cpu") drawCpuWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "mem") drawMemWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "gpu") drawGpuWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "net") drawNetWidget(c, st, ws.x, wy, ws.w, ws.h);
+      else if (ws.type == "sys") drawSysWidget(c, st, ws.x, wy, ws.w, ws.h);
+    }
+  };
+
+  if (!theme::LAYOUT.bottomWidgets.empty()) {
+    drawWidgets(theme::LAYOUT.bottomWidgets);
+    return;
+  }
+  if (theme::LAYOUT.bottomPreset == "no_gpu") {
+    const std::vector<WidgetSpec> noGpu = {
+        {"cpu", "gauge", true, ui::Margin, ui::MainY, ui::HalfW, 304},
+        {"mem", "gauge", true, ui::Margin + ui::HalfW + ui::Gutter, ui::MainY, ui::HalfW, 304},
+        {"net", "", true, ui::Margin, ui::MainY + 304 + ui::Gutter, ui::HalfW, 238},
+        {"sys", "", true, ui::Margin + ui::HalfW + ui::Gutter, ui::MainY + 304 + ui::Gutter,
+         ui::HalfW, 238},
+    };
+    drawWidgets(noGpu);
+    return;
+  }
+
+  // Default layout: 3 gauge cards + 2 wide cards (identical to the built-in UI).
   const int top = BY + ui::MainY;
   const int cw = ui::ThirdW, ch = 304;
   const int xs[3] = {ui::Margin, ui::Margin + cw + ui::Gutter,
                      ui::Margin + 2 * (cw + ui::Gutter)};
-
-  // CPU
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    rows.push_back({T("温度", "Temp"), tempText(st.has_cpu_temp, st.cpu_temp)});
-    if (st.has_cpu_freq) {
-      char buf[32];
-      std::snprintf(buf, sizeof(buf), "%.2f GHz", st.cpu_freq);
-      rows.push_back({T("频率", "Clock"), buf});
-    } else {
-      rows.push_back({T("频率", "Clock"), "--"});
-    }
-    rows.push_back({T("核心", "Cores"),
-                    st.cores.empty() ? std::string("--")
-                                     : (std::to_string(st.cores.size()) + T(" 核", " cores"))});
-    std::string chip = tempText(st.has_cpu_temp, st.cpu_temp);
-    bool chipOk = !(st.has_cpu_temp && st.cpu_temp >= 80.0);
-    drawGaugeCard(c, xs[0], top, cw, ch, ui::Icon::Chip, "CPU", T("处理器", "Processor"),
-                  theme::ACCENT, st.has_cpu_pct, st.cpu_pct, chip, chipOk, rows);
-  }
-  // Memory
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    if (st.has_mem) {
-      rows.push_back({T("已用", "Used"), fmtBytes(st.mem_used)});
-      rows.push_back({T("可用", "Free"),
-                      fmtBytes(st.mem_total > st.mem_used ? st.mem_total - st.mem_used : 0)});
-      rows.push_back({T("总量", "Total"), fmtBytes(st.mem_total)});
-    } else {
-      rows.push_back({T("已用", "Used"), "--"});
-      rows.push_back({T("可用", "Free"), "--"});
-      rows.push_back({T("总量", "Total"), "--"});
-    }
-    std::string chip = st.has_mem ? fmtBytes(st.mem_total) : "--";
-    drawGaugeCard(c, xs[1], top, cw, ch, ui::Icon::Memory, T("内存", "RAM"), "RAM",
-                  theme::BLUE, st.has_mem, st.mem_pct, chip, st.has_mem, rows);
-  }
-  // GPU
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    rows.push_back({T("温度", "Temp"), tempText(st.has_gpu_temp, st.gpu_temp)});
-    rows.push_back({T("显存", "VRAM"), st.has_gpu_mem ? fmtBytes(st.gpu_used) : "--"});
-    rows.push_back({T("总量", "Total"), st.gpu_total ? fmtBytes(st.gpu_total) : "--"});
-    std::string chip = tempText(st.has_gpu_temp, st.gpu_temp);
-    bool chipOk = !(st.has_gpu_temp && st.gpu_temp >= 83.0);
-    std::string sub = st.gpu_name.empty() ? T("显卡", "Graphics") : st.gpu_name;
-    const std::string pre = "NVIDIA GeForce ";
-    if (sub.rfind(pre, 0) == 0) sub = sub.substr(pre.size());
-    drawGaugeCard(c, xs[2], top, cw, ch, ui::Icon::Gpu, "GPU", sub, theme::OK,
-                  st.has_gpu_pct, st.gpu_pct, chip, chipOk, rows);
-  }
-
-  // Second row: network + system (464 + 16 + 464 = 944).
+  drawCpuWidget(c, st, xs[0], top, cw, ch, "gauge");
+  drawMemWidget(c, st, xs[1], top, cw, ch, "gauge");
+  drawGpuWidget(c, st, xs[2], top, cw, ch, "gauge");
   const int ry = top + ch + ui::Gutter;
   const int rh = BY + ui::ContentBottom - ry;
-  {
-    int x = ui::Margin, w = ui::HalfW;
-    ui::surface(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true);
-    ui::topAccent(c, x, ry, w, theme::BLUE);
-    drawCardHeader(c, x, ry, w, ui::Icon::Network, T("网络", "Network"),
-                   T("实时流量", "Live traffic"), theme::BLUE, T("60 秒窗口", "60s window"), true);
+  drawNetWidget(c, st, ui::Margin, ry, ui::HalfW, rh);
+  drawSysWidget(c, st, ui::Margin + ui::HalfW + ui::Gutter, ry, ui::HalfW, rh);
+}
 
-    const int lx = x + 18;
-    const int statGap = 24;
-    const int colW = (w - 36 - statGap) / 2;
-    const int ux = lx + colW + statGap;
-    const int labelY = ry + 78;
-    const int valueY = labelY + 24 + 4;
-    c.fillRect(lx, labelY + 6, 12, 12, theme::BLUE);
-    c.text(FONT_LATIN, 20, lx + 20, labelY, theme::TEXT_FAINT, T("下载", "Down"));
-    std::string dv = st.has_net ? fmtSpeed(st.net_down) : "--";
-    int dsz = 34;
-    while (dsz > 24 && c.textWidth(FONT_LATIN, dsz, dv) > colW) dsz -= 2;
-    c.textEllipsis(FONT_LATIN, dsz, lx, valueY, colW, theme::TEXT, dv, 0);
+void App::drawBarCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind,
+                      const std::string& title, const std::string& sub, Color accent,
+                      bool hasPct, double pct, const std::string& chip, bool chipOk,
+                      const std::vector<std::pair<std::string, std::string>>& rows) {
+  ui::surface(c, x, y, w, h, theme::SURFACE, theme::BORDER, true);
+  ui::topAccent(c, x, y, w, accent);
+  drawCardHeader(c, x, y, w, kind, title, sub, accent, chip, chipOk);
 
-    c.fillRect(ux, labelY + 6, 12, 12, theme::WARN);
-    c.text(FONT_LATIN, 20, ux + 20, labelY, theme::TEXT_FAINT, T("上传", "Up"));
-    std::string uv = st.has_net ? fmtSpeed(st.net_up) : "--";
-    int usz = 34;
-    while (usz > 24 && c.textWidth(FONT_LATIN, usz, uv) > colW) usz -= 2;
-    c.textEllipsis(FONT_LATIN, usz, ux, valueY, colW, theme::TEXT, uv, 0);
+  const int ix = x + 18;
+  const int iw = w - 36;
+  const int pctTop = y + 86;
+  const std::string num = hasPct ? (std::to_string(pctInt(true, pct)) + "%") : std::string("--%");
+  int nsize = 44;
+  while (nsize > 28 && c.textWidth(FONT_LATIN, nsize, num) > iw) nsize -= 2;
+  c.text(FONT_LATIN, nsize, ix, pctTop, theme::TEXT, num);
 
-    if (st.has_net) {
-      // Both traces share one scale so a 18x difference in magnitude is visible.
-      double sparkMax = 1.0;
-      for (double v : downHist) sparkMax = std::max(sparkMax, v);
-      for (double v : upHist) sparkMax = std::max(sparkMax, v);
-      const int sparkH = 40;
-      const int sparkY = ry + rh - ui::Inset - sparkH;
-      drawSpark(c, lx, sparkY, w - 36, sparkH, downHist, theme::BLUE, sparkMax);
-      drawSpark(c, lx, sparkY, w - 36, sparkH, upHist, theme::WARN, sparkMax);
+  const int barH = 18;
+  const int barY = pctTop + c.fontLineHeight(FONT_LATIN, nsize) + 10;
+  const int barR =
+      theme::STYLE.radius > 0 ? std::min(barH / 2, std::max(2, theme::STYLE.radius / 2)) : 0;
+  if (barR > 0) {
+    c.roundRect(ix, barY, iw, barH, barR, theme::SURFACE3);
+    if (hasPct) {
+      const int fw = int(std::lround(double(iw) * std::clamp(pct, 0.0, 100.0) / 100.0));
+      if (fw > 0) c.roundRect(ix, barY, std::min(iw, std::max(fw, barR * 2)), barH, barR, accent);
+    }
+  } else {
+    c.fillRect(ix, barY, iw, barH, theme::SURFACE3);
+    if (hasPct) {
+      const int fw = int(std::lround(double(iw) * std::clamp(pct, 0.0, 100.0) / 100.0));
+      if (fw > 0) c.fillRect(ix, barY, fw, barH, accent);
     }
   }
-  {
-    int x = ui::Margin + ui::HalfW + ui::Gutter, w = ui::HalfW;
-    ui::surface(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true);
-    ui::topAccent(c, x, ry, w, theme::ACCENT);
-    drawCardHeader(c, x, ry, w, ui::Icon::System, T("系统", "System"),
-                   T("电脑环境", "PC environment"), theme::ACCENT,
-                   st.sys_os.empty() ? std::string("--") : st.sys_os, true);
 
-    std::string batt = "--";
-    if (st.has_batt) {
-      batt = std::to_string(st.batt_pct) + "% · " +
-             (st.batt_full ? T("已充满", "Full")
-                           : (st.batt_charging ? T("充电中", "Charging") : T("放电中", "On battery")));
-    }
-    std::string values[3] = {
-        st.sys_fg.empty() ? std::string("--") : st.sys_fg,
-        st.uptime ? fmtUptime(st.uptime) : std::string("--"),
-        batt,
-    };
-    std::string labels[3] = {T("当前前台", "Foreground"), T("运行时间", "Uptime"),
-                             T("掌机电量", "Battery")};
-    const int rowsTop = ry + rh - 18 - 92;
-    for (int i = 0; i < 3; ++i) {
-      const int rowY = rowsTop + i * 32;
-      c.textEllipsis(FONT_LATIN, 20, x + 18, rowY + 1, 104, theme::TEXT_FAINT, labels[i], 0);
-      c.textEllipsis(FONT_LATIN, 24, x + 134, rowY, w - 18 - 134, theme::TEXT, values[i], 0);
+  const int n = std::min(int(rows.size()), 3);
+  if (n <= 0) return;
+  const int rowsTop = barY + barH + 14;
+  if (y + h - 12 - rowsTop < 30) return;
+  const int colW = iw / n;
+  for (int i = 0; i < n; ++i) {
+    const int cx = ix + i * colW;
+    const int cw = colW - 8;
+    const std::string& label = rows[size_t(i)].first;
+    const std::string& value = rows[size_t(i)].second;
+    c.textEllipsis(FONT_LATIN, 20, cx, rowsTop, cw, theme::TEXT_FAINT, label, 0);
+    int vsize = 24;
+    while (vsize > 16 && c.textWidth(FONT_LATIN, vsize, value) > cw) vsize -= 2;
+    if (y + h - 12 - (rowsTop + 26) >= vsize) {
+      c.textEllipsis(FONT_LATIN, vsize, cx, rowsTop + 26, cw, theme::TEXT, value, 0);
     }
   }
 }
@@ -786,6 +987,16 @@ void App::drawBottom(Canvas& c, const State& st, double now, double epochNow) {
 
 void App::paintBackground(Canvas& c) {
   c.clear(theme::BG);
+  if (theme::BG_CFG.type == "gradient") {
+    // One continuous gradient across both panels (no seam at y = 768).
+    c.gradientV(0, 0, 1024, 1536, theme::BG_TOP, theme::BG_BOT);
+  } else if (theme::BG_CFG.type == "image") {
+    const std::string& topImg = theme::BG_CFG.topImage;
+    const std::string& botImg =
+        theme::BG_CFG.bottomImage.empty() ? theme::BG_CFG.topImage : theme::BG_CFG.bottomImage;
+    if (!topImg.empty()) c.drawImageCover(0, 0, 1024, 768, topImg, theme::BG_CFG.dim);
+    if (!botImg.empty()) c.drawImageCover(0, 768, 1024, 768, botImg, theme::BG_CFG.dim);
+  }
 }
 
 void App::showBrightness(int level, double now) {

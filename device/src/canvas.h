@@ -24,6 +24,8 @@ class Canvas {
   std::vector<uint32_t>& pixels() { return px_; }
 
   bool loadFonts(const std::string& dir);
+  void applyThemeFonts(const std::string& customLatin, const std::string& customCjk);
+  bool drawImageCover(int x, int y, int w, int h, const std::string& path, float dim = 0.0f);
 
   void clear(Color c);
   void fillRect(int x, int y, int w, int h, Color c);
@@ -66,6 +68,9 @@ class Canvas {
   int w_, h_;
   std::vector<uint32_t> px_;
   Face faces_[2];
+  std::string defaultFontDir_;
+  std::string loadedLatinPath_;
+  std::string loadedCjkPath_;
 
   void fillSpan(int x0, int x1, int y, Color c, float cov);
   bool loadFace(Face& f, const std::string& path, int index);
