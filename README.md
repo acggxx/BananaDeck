@@ -247,6 +247,11 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **RG DS 能用吗**：可以，直接安装同一份 aarch64 包（`BananaDeck-1.0.0-aarch64.zip` 或 `BananaDeck-1.0.0-直接放根目录.zip`）。程序会从 DRM 读取 RG DS 的 640×480 双面板并按 5/8 缩放 1024×768 逻辑布局，触摸坐标自动归一化，其余功能与 RG DS Plus 相同；日志里会出现 `panel DSI-2 640x480` / `panel DSI-1 640x480` 以及 `logical 1024x768 -> panel 640x480` 字样。
 - **日志**：掌机 `/data/BananaDeck/bananadeck.log`；电脑端直接输出在终端。
 
+## 贡献者
+
+- [@acggxx](https://github.com/acggxx) — 项目作者
+- [@Majirefy](https://github.com/Majirefy) — 共享 UI Kit 与界面布局重构（PR #1）
+
 ## 许可
 
 - 本项目代码：MIT

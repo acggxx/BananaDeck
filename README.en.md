@@ -247,6 +247,11 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.0-aarch64.zip` or `BananaDeck-1.0.0-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
 - **Logs**: handheld `/data/BananaDeck/bananadeck.log`; PC agent prints directly to the terminal.
 
+## Contributors
+
+- [@acggxx](https://github.com/acggxx) — project author
+- [@Majirefy](https://github.com/Majirefy) — shared UI kit and layout refactor (PR #1)
+
 ## License
 
 - Project code: MIT
