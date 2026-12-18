@@ -52,7 +52,7 @@ README_FIRST = """BananaDeck {ver} —— BananaOS 双屏电脑副驾（aarch64 
   Y            清空上屏消息（同时通知电脑端）
   X            重新搜索电脑
   START / MODE 退出
-  SELECT       切换主题（粉色 -> 蓝色 -> 黑色，自动保存到 theme.txt）
+  SELECT       切换主题（内置主题 + 自定义主题，自动保存到 theme.txt）
   音量键 +/-   运行期间调节双屏亮度（步进 5%，按住连调，自动保存到 /data/banana/backlight）
   触摸下屏底部“概览 / 连接”页签切页，“主题”按钮切换主题
 
@@ -115,9 +115,9 @@ README_ROOT = """BananaDeck {ver} —— 直接放根目录版
   * 消息：QQ / 微信 / Discord 卡片，应用色方标、大字号标题与正文，最多显示 3 条，Y 清空。
   * 连接与设置页内嵌 Releases 下载二维码（https://github.com/acggxx/BananaDeck/releases/），
     未连接 / 已连接两种状态都能直接扫码下载电脑端。
-  * 三套主题：粉色（珊瑚粉浅色底，默认）/ 蓝色（金属蓝）/ 黑色（EVA 初号机配色：
-    深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄 #F4A81B 文字）。
-    按 SELECT 或触摸下屏底部主题按钮循环切换，自动保存到 /data/BananaDeck/theme.txt。
+  * 主题：内置粉色（默认）/ 蓝色 / 黑色 / 赛博绿等主题，按 SELECT 或触摸下屏底部主题按钮循环切换，
+    自动保存到 /data/BananaDeck/theme.txt。可导入自定义主题：把主题目录放进
+    /data/BananaDeck/themes/，详见包内 README.md 与 docs/CUSTOM_THEMES.md。
   * 按键：A/L1/R1 切换下屏页面，B 返回/退出，Y 清消息，X 重新搜索电脑，
     SELECT 切主题，START/MODE 退出；音量键 +/- 调节双屏亮度（运行期间独占，
     下屏短暂显示亮度条，退出后恢复系统音量键）；下屏底部页签和主题按钮都可触摸。
@@ -207,6 +207,13 @@ def handheld_files() -> list[tuple[str, str, int]]:
                "top-en.png", "bottom-en.png", "connect-en.png", "settings-en.png", "preview-en.png",
                "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png"):
         files.append(("BananaDeck/docs/screenshots/" + fn, os.path.join(shots_dir, fn), 0o644))
+    # 1.0.1+: importable custom themes and their documentation.
+    themes_dir = os.path.join(ROOT, "themes")
+    if os.path.isdir(themes_dir):
+        tree(themes_dir, "BananaDeck/themes")
+    custom_doc = os.path.join(ROOT, "docs", "CUSTOM_THEMES.md")
+    if os.path.isfile(custom_doc):
+        files.append(("BananaDeck/docs/CUSTOM_THEMES.md", custom_doc, 0o644))
     return files
 
 
