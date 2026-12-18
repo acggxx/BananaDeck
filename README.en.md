@@ -116,7 +116,7 @@ The PC agent accepts the matching options: `--token CODE`, `--port 47821`, `--di
 | `B` | On the Connection page: back to Overview; on Overview: exit the app |
 | `Y` | Clear top-screen messages and tell the PC agent to clear its queue |
 | `X` | Search for the PC again immediately (re-broadcast `who`) |
-| `SELECT` | Open the theme picker; inside it, press again to preview the next theme, `←/→/↑/↓` to select, `A` to apply, `B` to cancel |
+| `SELECT` | Open the theme picker; inside it, press again to preview the next theme, `←/→` to move within a row, `↑/↓` to move a row (auto page turn), `A` to apply, `B` to cancel |
 | Volume keys `+` / `−` | Adjust both screens' brightness while BananaDeck runs (5% steps, hold to repeat, saved; system volume keys return on exit) |
 | `START` / `MODE` | Exit the app |
 | Touch the bottom "Overview / Connection" tab | Switch page |

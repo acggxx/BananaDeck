@@ -282,8 +282,12 @@ int main(int argc, char** argv) {
     }
 
     if (app.themePickerOpen) {
-      if (in.pressed[PAD_UP] || in.pressed[PAD_LEFT]) app.moveThemePicker(-1);
-      if (in.pressed[PAD_DOWN] || in.pressed[PAD_RIGHT]) app.moveThemePicker(1);
+      // 2x3 grid: LEFT/RIGHT move within a row, UP/DOWN move a whole row and
+      // wrap between pages, matching the on-screen layout.
+      if (in.pressed[PAD_LEFT]) app.moveThemePickerGrid(-1, 0);
+      if (in.pressed[PAD_RIGHT]) app.moveThemePickerGrid(1, 0);
+      if (in.pressed[PAD_UP]) app.moveThemePickerGrid(0, -1);
+      if (in.pressed[PAD_DOWN]) app.moveThemePickerGrid(0, 1);
       if (in.pressed[PAD_A]) {
         applyThemeIndex(app.themePickerSelection());
         app.closeThemePicker();

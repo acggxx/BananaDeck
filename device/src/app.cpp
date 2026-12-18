@@ -1086,6 +1086,41 @@ void App::moveThemePicker(int delta) {
   themePickerSel = ((themePickerSel + delta) % n + n) % n;
 }
 
+void App::moveThemePickerGrid(int dcol, int drow) {
+  const int n = theme::count();
+  if (n <= 0) return;
+  const int pages = std::max(1, (n + kPickerPerPage - 1) / kPickerPerPage);
+  const int page = std::min(pages - 1, themePickerSel / kPickerPerPage);
+  const int slot = themePickerSel % kPickerPerPage;
+  int col = slot % kPickerCols;
+  int row = slot / kPickerCols;
+  if (dcol != 0) {
+    col = ((col + dcol) % kPickerCols + kPickerCols) % kPickerCols;
+  } else if (drow != 0) {
+    row += drow;
+    // Wrap between pages, keeping the column. When the next page has fewer
+    // cards, clamp to its last valid slot.
+    if (row < 0) {
+      const int p = (page - 1 + pages) % pages;
+      const int lastRow = (std::min(n, (p + 1) * kPickerPerPage) - 1 - p * kPickerPerPage) /
+                          kPickerCols;
+      row = std::min(lastRow, kPickerRows - 1);
+      themePickerSel = p * kPickerPerPage + row * kPickerCols + col;
+    } else if (row >= kPickerRows) {
+      const int p = (page + 1) % pages;
+      const int lastRow = (std::min(n, (p + 1) * kPickerPerPage) - 1 - p * kPickerPerPage) /
+                          kPickerCols;
+      row = std::min(lastRow, kPickerRows - 1);
+      themePickerSel = p * kPickerPerPage + row * kPickerCols + col;
+    } else {
+      themePickerSel = page * kPickerPerPage + row * kPickerCols + col;
+    }
+    themePickerSel = std::min(themePickerSel, n - 1);
+    return;
+  }
+  themePickerSel = page * kPickerPerPage + row * kPickerCols + col;
+}
+
 int App::themePickerTap(int x, int y) {
   if (!themePickerOpen || x < 0 || y < 0 || y >= ui::PanelH) return -1;
   const int n = theme::count();
@@ -1112,7 +1147,8 @@ void App::drawThemePicker(Canvas& c) {
 
   const std::string title = T("选择主题", "Select theme");
   c.text(FONT_LATIN, 30, ui::Margin, BY + 26, theme::TEXT, title);
-  const std::string hint = T("← → 选择   A 确认   B 取消", "← → select   A apply   B cancel");
+  const std::string hint =
+      T("方向键选择   A 确认   B 取消", "D-pad select   A apply   B cancel");
   c.text(FONT_LATIN, 20, ui::Right - c.textWidth(FONT_LATIN, 20, hint), BY + 34,
          theme::TEXT_DIM, hint);
 
@@ -1134,9 +1170,17 @@ void App::drawThemePicker(Canvas& c) {
     const ThemeDef& d = theme::all()[size_t(idx)];
     const bool selected = idx == themePickerSel;
     const PickerCard card = pickerCard(slot);
-    ui::surface(c, card.x, BY + card.y, card.w, card.h, theme::SURFACE,
-                selected ? theme::ACCENT : theme::BORDER, false);
-    if (selected) ui::topAccent(c, card.x + 2, BY + card.y, card.w - 4, theme::ACCENT);
+    if (selected) {
+      // Unmistakable selection frame: a thick accent ring plus a bold top bar
+      // and left rail, distinguishable even on a busy preview image.
+      const int k = 5;
+      c.fillRect(card.x - k, BY + card.y - k, card.w + 2 * k, card.h + 2 * k, theme::ACCENT);
+      c.fillRect(card.x, BY + card.y, card.w, card.h, theme::SURFACE);
+      c.fillRect(card.x, BY + card.y, card.w, 8, theme::ACCENT);
+      c.fillRect(card.x, BY + card.y, 6, card.h, theme::ACCENT);
+    } else {
+      ui::surface(c, card.x, BY + card.y, card.w, card.h, theme::SURFACE, theme::BORDER, false);
+    }
 
     const int ix = card.x + 12, iy = BY + card.y + 12;
     const int iw = card.w - 24, ih = 116;
@@ -1145,8 +1189,13 @@ void App::drawThemePicker(Canvas& c) {
     }
 
     const std::string name = isEn() ? d.nameEn : d.nameZh;
-    c.text(FONT_LATIN, 24, card.x + 14, BY + card.y + 140,
-           selected ? theme::ACCENT : theme::TEXT, name);
+    if (selected) {
+      const std::string arrow = "▶";
+      c.text(FONT_LATIN, 24, card.x + 14, BY + card.y + 138, theme::ACCENT, arrow);
+      c.text(FONT_LATIN, 26, card.x + 48, BY + card.y + 140, theme::ACCENT, name);
+    } else {
+      c.text(FONT_LATIN, 24, card.x + 14, BY + card.y + 140, theme::TEXT, name);
+    }
     if (idx == current) {
       const std::string active = T("当前", "active");
       const int aw = c.textWidth(FONT_LATIN, 20, active);

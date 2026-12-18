@@ -33,6 +33,9 @@ class App {
   void openThemePicker();
   void closeThemePicker() { themePickerOpen = false; }
   void moveThemePicker(int delta);
+  // Grid navigation: dcol = -1/+1 moves within a row, drow = -1/+1 moves a row
+  // up/down (wrapping pages). Used by the directional pad.
+  void moveThemePickerGrid(int dcol, int drow);
   int themePickerSelection() const { return themePickerSel; }
   // Bottom-panel coordinates; returns the tapped theme index, or -1 to cancel.
   int themePickerTap(int x, int y);
