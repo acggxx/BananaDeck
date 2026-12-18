@@ -14,7 +14,7 @@ namespace bd {
 
 struct Notify {
   int id = 0;
-  std::string app;  // "qq" | "wechat" | "other"
+  std::string app;  // "qq" | "discord" | "other"
   std::string title;
   std::string body;
   double ts = 0.0;
@@ -68,7 +68,7 @@ struct State {
   bool batt_full = false;
 
   std::vector<Notify> notifies;  // newest first
-  int unread_qq = 0, unread_wechat = 0, unread_discord = 0;
+  int unread_qq = 0, unread_discord = 0;
   int last_notify_id = 0;
 
   std::vector<Beacon> beacons;

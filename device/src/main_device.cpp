@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
         net.sendClearNotify();
         std::lock_guard<std::mutex> lk(shared.mu);
         shared.state.notifies.clear();
-        shared.state.unread_qq = shared.state.unread_wechat = shared.state.unread_discord = 0;
+        shared.state.unread_qq = shared.state.unread_discord = 0;
         shared.state.last_notify_id = 0;
         logf("key Y: clear notifications");
       }
@@ -423,10 +423,10 @@ int main(int argc, char** argv) {
       static double lastPrint = -1.0;
       if (snap.last_state_time != lastPrint) {
         lastPrint = snap.last_state_time;
-        std::printf("[probe] conn=%d pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d/%d batt=%d\n",
+        std::printf("[probe] conn=%d pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d batt=%d\n",
                     snap.connected ? 1 : 0, snap.pc_name.c_str(), snap.cpu_pct, snap.mem_pct,
                     snap.has_gpu_pct ? snap.gpu_pct : -1.0, snap.notifies.size(), snap.unread_qq,
-                    snap.unread_wechat, snap.unread_discord, snap.has_batt ? snap.batt_pct : -1);
+                    snap.unread_discord, snap.has_batt ? snap.batt_pct : -1);
       }
     } else {
       display.present(canvas.pixels().data(), 1024, 1536);

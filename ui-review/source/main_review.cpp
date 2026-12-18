@@ -95,12 +95,11 @@ static State connectedState() {
   s.batt_charging = false;
   s.batt_full = false;
   s.unread_qq = 1;
-  s.unread_wechat = 2;
   s.unread_discord = 1;
   double base = 1797325000.0;
   s.notifies = {
       {4, "discord", "Rust 开黑群", "Alex：今晚 10 点 Rust wipe，上号吗？", base - 12},
-      {3, "wechat", "老婆", "下班顺路带瓶牛奶，家里没了", base - 95},
+      {3, "qq", "同事", "明天记得带演示用的 sd 卡", base - 95},
       {2, "qq", "开黑小队(4)", "阿杰：今晚 9 点来不来？就差你一个了", base - 240},
   };
   s.last_notify_id = 4;
@@ -195,7 +194,7 @@ int main(int argc, char** argv) {
       // Top, connected, empty inbox.
       State empty = base;
       empty.notifies.clear();
-      empty.unread_qq = empty.unread_wechat = empty.unread_discord = 0;
+      empty.unread_qq = empty.unread_discord = 0;
       empty.last_notify_id = 0;
       app.page = 0;
       app.draw(c, empty, dt, now, epochNow);
@@ -227,7 +226,7 @@ int main(int argc, char** argv) {
       State stale = base;
       stale.connected = false;
       stale.notifies.clear();
-      stale.unread_qq = stale.unread_wechat = stale.unread_discord = 0;
+      stale.unread_qq = stale.unread_discord = 0;
       app.draw(c, stale, dt, now, epochNow);
       savePanel("bottom_overview_offline_retained", 768, 768);
 

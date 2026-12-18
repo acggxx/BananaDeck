@@ -59,8 +59,7 @@ README_FIRST = """BananaDeck {ver} —— BananaOS 双屏电脑副驾（aarch64 
 电脑端（Windows）
   解压 BananaDeck-PC-{ver}.zip，双击 BananaDeck-PC.bat（独立 exe，无需 Python / pip / 额外依赖）
   没开电脑端时可用 BananaDeck-PC-demo.bat 看演示
-  QQ / Discord 走 Windows 通知镜像（需允许通知访问，Discord 需在客户端开启桌面通知）；微信 4.x 不走系统通知，由电脑端识别微信气泡 / 聊天列表
-  （建议保持微信窗口打开，未退出登录）。
+  QQ / Discord 走 Windows 通知镜像（需允许通知访问，Discord 需在客户端开启桌面通知）。
   CPU 温度由内置 LibreHardwareMonitorLib 读取，需要系统装有 PawnIO 驱动
   （管理员终端 winget install namazso.PawnIO，装完重开电脑端）；没有驱动时仅 CPU 温度显示 --°C。
 
@@ -102,17 +101,15 @@ README_ROOT = """BananaDeck {ver} —— 直接放根目录版
    CPU 温度由内置 LibreHardwareMonitorLib 读取，需要 PawnIO 驱动
    （管理员终端 winget install namazso.PawnIO），否则 CPU 温度显示 --°C。
    首次运行若 Windows 弹通知授权 / 防火墙，选“允许专用网络”。
-3. 掌机和电脑在同一个 WiFi / 局域网；打开后自动发现电脑，连上后上屏出现 QQ / 微信 / Discord 消息。
-4. 消息同步：QQ / Discord 走 Windows 系统通知（需允许通知访问，Discord 需在客户端开启桌面通知）；微信 4.x 不走系统通知，
-   电脑端通过截图 + Windows OCR 识别右下角新消息气泡和聊天列表红色未读角标，
-   请保持微信登录、窗口开着（不要退出）。
+3. 掌机和电脑在同一个 WiFi / 局域网；打开后自动发现电脑，连上后上屏出现 QQ / Discord 消息。
+4. 消息同步：QQ / Discord 走 Windows 系统通知（需允许通知访问，Discord 需在客户端开启桌面通知）。
 5. 没开电脑想看效果：双击 BananaDeck-PC-demo.bat（演示模式）。
 
 {ver} 特性
 ----------
   * 双屏：上屏时钟 + 消息列表，下屏电脑概览 / 连接页。
   * 概览：CPU / 内存 / GPU 环形仪表，网络速率与 60 秒曲线，系统信息卡（含掌机电量）。
-  * 消息：QQ / 微信 / Discord 卡片，应用色方标、大字号标题与正文，最多显示 3 条，Y 清空。
+  * 消息：QQ / Discord 卡片，应用色方标、大字号标题与正文，最多显示 3 条，Y 清空。
   * 连接与设置页内嵌 Releases 下载二维码（https://github.com/acggxx/BananaDeck/releases/），
     未连接 / 已连接两种状态都能直接扫码下载电脑端。
   * 主题：内置粉色（默认）/ 蓝色 / 黑色，并随包附带赛博绿示例主题。按 SELECT 或触摸下屏底部

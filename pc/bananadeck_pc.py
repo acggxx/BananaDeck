@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""BananaDeck PC agent — stream PC status and QQ / WeChat notifications to a
+"""BananaDeck PC agent — stream PC status and QQ / Discord notifications to a
 BananaOS handheld (RG DS Plus).
 
     python bananadeck_pc.py                 # run in the foreground
@@ -13,7 +13,7 @@ Dependencies (all optional, the agent degrades gracefully):
                 (winrt-runtime + winrt-Windows.UI.Notifications.Management ...)
 
     Windows 11/10 also needs "通知访问权限" (Settings > Privacy & security >
-    Notifications) granted to python.exe for QQ / WeChat messages to be mirrored;
+    Notifications) granted to python.exe for QQ / Discord messages to be mirrored;
     the agent calls request_access_async() on first run.
 
 LAN protocol: newline-delimited JSON.
@@ -33,7 +33,6 @@ import os
 import platform
 import queue
 import random
-import re
 import socket
 import subprocess
 import sys
@@ -453,7 +452,7 @@ class Telemetry:
 
 
 class NotificationHub:
-    """Collects new toast notifications from Windows (QQ / WeChat) and exposes a
+    """Collects new toast notifications from Windows (QQ / Discord) and exposes a
     small queue for the broadcaster. Optional local HTTP intake is provided by
     `push()` so other tools can inject messages too."""
 
@@ -469,7 +468,6 @@ class NotificationHub:
         self._lock = threading.Lock()
         self._demo_t = 0
         self._demo_next = 0.0
-        self._wx_watch = None
 
     def start(self) -> None:
         if self.demo:
@@ -483,41 +481,11 @@ class NotificationHub:
             return
         self._thread = threading.Thread(target=self._win_loop, daemon=True)
         self._thread.start()
-        self.start_wechat_watcher()
-
-    def start_wechat_watcher(self) -> None:
-        """WeChat 4.x on Windows does not raise Windows toasts at all, so its
-        chat list is read directly (window capture + Windows OCR)."""
-        try:
-            w = WeChatWindowWatcher(self)
-            if not w.available():
-                self.wx_status = "deps missing"
-                log(T("微信监听不可用：缺少 Pillow 或 winrt OCR 组件（pip install -r requirements.txt）",
-                      "WeChat watcher unavailable: Pillow or winrt OCR components missing (pip install -r requirements.txt)"))
-                return
-            w.start()
-            self._wx_watch = w
-            self.wx_status = "on"
-        except Exception as exc:
-            self.wx_status = "error: %s" % exc
-            log(T("微信监听启动失败：%s", "WeChat watcher failed to start: %s") % exc)
 
     def stop(self) -> None:
         self._stop.set()
-        if self._wx_watch is not None:
-            self._wx_watch.stop()
 
     def push(self, app: str, title: str, body: str = "") -> None:
-        with self._lock:
-            self._id += 1
-            nid = self._id
-        self.queue.put({
-            "t": "notify", "id": nid, "app": app,
-            "title": title[:80], "body": body[:240], "ts": round(time.time(), 3),
-        })
-
-    def push_from_window(self, app: str, title: str, body: str = "") -> None:
-        """Called from helper threads: assign id + enqueue in one step."""
         with self._lock:
             self._id += 1
             nid = self._id
@@ -530,13 +498,10 @@ class NotificationHub:
 
     def _demo_loop(self) -> None:
         script = [
-            ("wechat", "老婆", "下班顺路带瓶牛奶，家里没了 🥛"),
             ("discord", "Rust 开黑群", "Alex：今晚 10 点 Rust wipe，上号吗？"),
             ("qq", "开黑小队(4)", "阿杰：今晚 9 点来不来？就差你一个了"),
-            ("wechat", "文件传输助手", "[文件] 发票-12月.pdf"),
             ("discord", "Dev 频道", "Mina：PR #531 我看过了，LGTM 👍"),
             ("qq", "李工", "那个镜像包我传到 NAS 了，地址发你"),
-            ("wechat", "老妈", "周末回来吃饭吗？做你爱吃的红烧肉"),
         ]
         i = 0
         self._demo_next = time.monotonic() + 2.5
@@ -638,8 +603,6 @@ class NotificationHub:
     @staticmethod
     def _classify(name: str, aumid: str) -> str:
         s = (name + " " + aumid).lower()
-        if any(k in s for k in ("wechat", "weixin", "微信")):
-            return "wechat"
         if any(k in s for k in ("qq", "tencent.qq", "腾讯qq")):
             return "qq"
         if any(k in s for k in ("discord",)):
@@ -655,514 +618,6 @@ class NotificationHub:
                 break
         return out
 
-
-
-# --------------------------------------------------------------------------- WeChat watcher
-
-
-class WeChatWindowWatcher:
-    """WeChat 4.x (Weixin.exe / mmui, Qt) does NOT register with the Windows
-    notification platform at all (Windows 设置 > 通知 never lists 微信), so
-    UserNotificationListener can never see WeChat messages. Two local cues are
-    used instead:
-
-    1. Floating bubble (bottom-right, title 'Weixin', ~435x228): appears on new
-       messages while WeChat is in the background/tray. Screenshot + Windows OCR
-       gives sender and preview text.
-    2. Chat list of the open WeChat window (visible, may be covered by other
-       windows): captured with PrintWindow; lines with the red unread badge are
-       OCR'd (sender + latest preview). Works whenever the window is visible;
-       rows that are off-screen or the minimised state are skipped.
-
-    Both feed the same NotificationHub queue as app='wechat'."""
-
-    REF_W, REF_H = 882.0, 995.0
-
-    def __init__(self, hub: NotificationHub) -> None:
-        self.hub = hub
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._last_emit: tuple[str, str, float] | None = None
-        self._last_list_emit: dict[str, tuple[str, float]] = {}
-
-    # ---- public API ----
-
-    @staticmethod
-    def available() -> bool:
-        if not IS_WIN:
-            return False
-        try:
-            from PIL import Image, ImageGrab  # noqa: F401
-            from winrt.windows.media.ocr import OcrEngine  # noqa: F401
-            return True
-        except Exception:
-            return False
-
-    def start(self) -> None:
-        self._thread = threading.Thread(target=self._loop, daemon=True)
-        self._thread.start()
-
-    def stop(self) -> None:
-        self._stop.set()
-
-    # ---- window discovery ----
-
-    @staticmethod
-    def _find_bubbles() -> list[tuple[int, tuple[int, int, int, int]]]:
-        """Visible WeChat floating windows in the bottom-right quadrant."""
-        import ctypes
-        from ctypes import wintypes as wt
-        user32 = ctypes.windll.user32
-        sw = user32.GetSystemMetrics(0)
-        sh = user32.GetSystemMetrics(1)
-        found: list[tuple[int, tuple[int, int, int, int]]] = []
-
-        @ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
-        def cb(hwnd, _lp):
-            try:
-                if not user32.IsWindowVisible(hwnd):
-                    return True
-                cls = ctypes.create_unicode_buffer(128)
-                user32.GetClassNameW(hwnd, cls, 128)
-                if not cls.value.startswith("Qt"):
-                    return True
-                n = user32.GetWindowTextLengthW(hwnd)
-                if n <= 0:
-                    return True
-                buf = ctypes.create_unicode_buffer(n + 2)
-                user32.GetWindowTextW(hwnd, buf, n + 2)
-                if buf.value not in ("Weixin", "微信", "WeChat"):
-                    return True
-                r = wt.RECT()
-                user32.GetWindowRect(hwnd, ctypes.byref(r))
-                w, h = r.right - r.left, r.bottom - r.top
-                if not (150 <= w <= 1000 and 60 <= h <= 700):
-                    return True
-                if r.left < -10000 or r.top < -10000:
-                    return True
-                cx, cy = (r.left + r.right) / 2.0, (r.top + r.bottom) / 2.0
-                if cx < sw * 0.52 or cy < sh * 0.52:
-                    return True
-                if not WeChatWindowWatcher._is_wechat_pid(hwnd):
-                    return True
-                found.append((int(hwnd), (int(r.left), int(r.top), int(r.right), int(r.bottom))))
-            except Exception:
-                pass
-            return True
-
-        user32.EnumWindows(cb, 0)
-        return found
-
-    @staticmethod
-    def _is_wechat_pid(hwnd: int) -> bool:
-        import ctypes
-        from ctypes import wintypes as wt
-        pid = wt.DWORD()
-        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        try:
-            import psutil  # type: ignore
-            return psutil.Process(pid.value).name().lower().startswith(("weixin", "wechat"))
-        except Exception:
-            return True
-
-    @staticmethod
-    def _find_main() -> tuple[int, int, int] | None:
-        """Visible WeChat main window -> (hwnd, w, h)."""
-        import ctypes
-        from ctypes import wintypes as wt
-        user32 = ctypes.windll.user32
-        found: list[tuple[int, int, int]] = []
-
-        @ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
-        def cb(hwnd, _lp):
-            try:
-                if not user32.IsWindowVisible(hwnd):
-                    return True
-                cls = ctypes.create_unicode_buffer(128)
-                user32.GetClassNameW(hwnd, cls, 128)
-                if not cls.value.startswith("Qt"):
-                    return True
-                n = user32.GetWindowTextLengthW(hwnd)
-                if n <= 0:
-                    return True
-                buf = ctypes.create_unicode_buffer(n + 2)
-                user32.GetWindowTextW(hwnd, buf, n + 2)
-                if buf.value not in ("微信", "Weixin", "WeChat"):
-                    return True
-                r = wt.RECT()
-                user32.GetWindowRect(hwnd, ctypes.byref(r))
-                w, h = r.right - r.left, r.bottom - r.top
-                if w < 600 or h < 500 or r.left < -10000 or r.top < -10000:
-                    return True
-                if not WeChatWindowWatcher._is_wechat_pid(hwnd):
-                    return True
-                found.append((int(hwnd), int(w), int(h)))
-            except Exception:
-                pass
-            return True
-
-        user32.EnumWindows(cb, 0)
-        if not found:
-            return None
-        found.sort(key=lambda t: t[1] * t[2], reverse=True)
-        return found[0]
-
-    @staticmethod
-    def _capture(hwnd: int, w: int, h: int):
-        """PrintWindow(PW_RENDERFULLCONTENT) -> RGB PIL image (or None)."""
-        import ctypes
-        from ctypes import wintypes as wt
-        from PIL import Image
-        user32 = ctypes.windll.user32
-        gdi32 = ctypes.windll.gdi32
-        hdc = user32.GetWindowDC(hwnd)
-        if not hdc:
-            return None
-        mdc = gdi32.CreateCompatibleDC(hdc)
-        bmp = gdi32.CreateCompatibleBitmap(hdc, w, h)
-        gdi32.SelectObject(mdc, bmp)
-
-        class BMIH(ctypes.Structure):
-            _fields_ = [("biSize", wt.DWORD), ("biWidth", wt.LONG), ("biHeight", wt.LONG),
-                        ("biPlanes", wt.WORD), ("biBitCount", wt.WORD), ("biCompression", wt.DWORD),
-                        ("biSizeImage", wt.DWORD), ("biXPelsPerMeter", wt.LONG),
-                        ("biYPelsPerMeter", wt.LONG), ("biClrUsed", wt.DWORD), ("biClrImportant", wt.DWORD)]
-
-        class BMI(ctypes.Structure):
-            _fields_ = [("bmiHeader", BMIH), ("bmiColors", wt.DWORD * 3)]
-
-        try:
-            if not user32.PrintWindow(hwnd, mdc, 2):
-                return None
-            bmi = BMI()
-            bmi.bmiHeader.biSize = ctypes.sizeof(BMIH)
-            bmi.bmiHeader.biWidth = w
-            bmi.bmiHeader.biHeight = -h
-            bmi.bmiHeader.biPlanes = 1
-            bmi.bmiHeader.biBitCount = 32
-            bmi.bmiHeader.biCompression = 0
-            buf = ctypes.create_string_buffer(w * h * 4)
-            got = gdi32.GetDIBits(mdc, bmp, 0, h, buf, ctypes.byref(bmi), 0)
-            if got != h:
-                return None
-            im = Image.frombuffer("RGBA", (w, h), buf, "raw", "BGRA", 0, 1).convert("RGB")
-            ext = im.getextrema()
-            if all(lo == hi for lo, hi in ext):
-                return None
-            return im
-        finally:
-            gdi32.DeleteObject(bmp)
-            gdi32.DeleteDC(mdc)
-            user32.ReleaseDC(hwnd, hdc)
-
-    # ---- OCR ----
-
-    @staticmethod
-    def _strip(s: str) -> str:
-        return re.sub(r"\s+", "", s or "")
-
-    @staticmethod
-    async def _ocr_async(im):
-        from PIL import Image
-        from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat, BitmapAlphaMode
-        from winrt.windows.media.ocr import OcrEngine
-        from winrt.windows.storage.streams import DataWriter
-        w, h = im.size
-        # ClearType renders CJK text with coloured sub-pixel fringes (red/blue
-        # edges). Passing those straight to OCR badly hurts recognition, and
-        # the old code also mixed up the channel order when feeding BGRA8
-        # (it emitted R,G,B,A while the bitmap expects B,G,R,A). Convert to
-        # luminance first, then copy the same grey value into all three
-        # channels: this kills the colour fringes and makes the channel order
-        # irrelevant, so small pixel fonts recognise far more reliably.
-        gray = im.convert("L")
-        a = Image.new("L", (w, h), 255)
-        bgra = Image.merge("RGBA", (gray, gray, gray, a)).tobytes()
-        sb = SoftwareBitmap(BitmapPixelFormat.BGRA8, w, h, BitmapAlphaMode.PREMULTIPLIED)
-        dw = DataWriter()
-        dw.write_bytes(bytearray(bgra))
-        sb.copy_from_buffer(dw.detach_buffer())
-        eng = OcrEngine.try_create_from_user_profile_languages()
-        res = await eng.recognize_async(sb)
-        out = []
-        for ln in res.lines:
-            ws = list(ln.words)
-            if not ws:
-                continue
-            x0 = min(x.bounding_rect.x for x in ws)
-            y0 = min(x.bounding_rect.y for x in ws)
-            x1 = max(x.bounding_rect.x + x.bounding_rect.width for x in ws)
-            y1 = max(x.bounding_rect.y + x.bounding_rect.height for x in ws)
-            t = WeChatWindowWatcher._strip(ln.text)
-            if t:
-                out.append((x0, y0, x1, y1, t))
-        return out
-
-    @staticmethod
-    def _clean_name(s: str) -> str:
-        s = WeChatWindowWatcher._strip(s).lstrip("0OoQ口阝氵°〇[]（）()|·.,:;!?~")
-        if s.startswith("一") and len(s) > 1 and s[1:2] not in "一二三四五六七八九十":
-            s = s[1:]
-        return s.rstrip("，。、“”\"'·|丨…—_,;:!?[]（）()~")
-
-    @staticmethod
-    def _clean_body(s: str) -> str:
-        s = WeChatWindowWatcher._strip(s).lstrip("0OoQ口阝氵|·~")
-        return s.rstrip("，。、“”\"'|丨…—~")
-
-    @staticmethod
-    def _similar(a: str, b: str) -> bool:
-        if a == b:
-            return True
-        if not a or not b:
-            return False
-        try:
-            from difflib import SequenceMatcher
-            return SequenceMatcher(None, a, b).ratio() >= 0.78
-        except Exception:
-            return False
-
-    # ---- floating bubble ----
-
-    def _read_bubble(self, rect: tuple[int, int, int, int]) -> tuple[str, str]:
-        import ctypes
-        from PIL import ImageGrab
-        user32 = ctypes.windll.user32
-        sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
-        l, t, r, b = rect
-        box = (max(0, l), max(0, t), min(sw, r), min(sh, b))
-        if box[2] - box[0] < 80 or box[3] - box[1] < 40:
-            return "", ""
-        im = ImageGrab.grab(bbox=box, all_screens=True).convert("RGB")
-        im = im.resize((im.width * 3, im.height * 3), Image.LANCZOS)
-        try:
-            raw = asyncio.run(self._ocr_async(im))
-        except Exception:
-            return "", ""
-        lines = []
-        for (x, y, x1, y1, t) in sorted(raw, key=lambda z: (z[1], z[0])):
-            if "暂不处理" in t or t in ("暂不处理", "稍后处理"):
-                continue
-            if re.fullmatch(r"[\d:：.．/]{1,8}", t):
-                continue
-            lines.append((y, x, t))
-        if not lines:
-            return "", ""
-        rows: list[list[tuple]] = []
-        for ln in lines:
-            if rows and abs(ln[0] - rows[-1][0][0]) <= 24:
-                rows[-1].append(ln)
-            else:
-                rows.append([ln])
-        first = sorted(rows[0], key=lambda z: z[1])
-        title = self._clean_name(first[0][2])[:40]
-        rest = []
-        for row in rows[1:]:
-            rest.append(" ".join(z[2] for z in sorted(row, key=lambda z: z[1])))
-        body = self._clean_body(" ".join(rest))[:60]
-        return title, body
-
-    def _handle_bubble(self, hwnd: int, rect: tuple[int, int, int, int]) -> None:
-        title, body = self._read_bubble(rect)
-        if not title:
-            return
-        last = self._last_emit
-        now = time.time()
-        if last is not None and last[0] == title and last[1] == body and now - last[2] < 12.0:
-            return
-        text = body if body else "发来新消息"
-        self.hub.push_from_window("wechat", title, text)
-        self._last_emit = (title, body, now)
-        log(T("微信气泡消息 %s: %s — %s", "WeChat bubble %s: %s — %s") % (title, title, text))
-
-    # ---- open window chat list ----
-
-    def _parse_chatlist(self, im) -> list[tuple[str, str, bool]]:
-        from PIL import Image
-        W, H = im.size
-        sx, sy = W / self.REF_W, H / self.REF_H
-        x0 = int(round(102 * sx))
-        x1 = min(W, int(round(466 * sx)))
-        y0 = int(round(110 * sy))
-        if x1 - x0 < 80 or H - y0 < 100:
-            return []
-        scale = 3
-        crop = im.crop((x0, y0, x1, H)).convert("RGB")
-        crop = crop.resize((crop.width * scale, crop.height * scale), Image.LANCZOS)
-        try:
-            raw = asyncio.run(self._ocr_async(crop))
-        except Exception:
-            return []
-        lines = []
-        for (a, b, c, d, t) in raw:
-            a /= scale; b /= scale; c /= scale; d /= scale
-            if c - a < 2 or not t:
-                continue
-            if a > (x1 - x0) * 0.72:
-                continue
-            lines.append((b, a, d, c, t))
-        lines.sort()
-        bands: list[list[tuple]] = []
-        cur: list[tuple] = []
-        for ln in lines:
-            if not cur or ln[0] - cur[0][0] <= 58 * sy:
-                cur.append(ln)
-            else:
-                bands.append(cur); cur = [ln]
-        if cur:
-            bands.append(cur)
-        out: list[tuple[str, str, bool]] = []
-        px = im.load()
-        bx0 = max(0, int(x0 + 42 * sx))
-        bx1 = min(W, int(x0 + 90 * sx))
-        for band in bands:
-            band.sort(key=lambda l: l[0])
-            name_line = band[0]
-            if name_line[2] - name_line[0] < 13 * sy:
-                continue
-            raw_name = name_line[4]
-            if raw_name.startswith("[") or "条]" in raw_name[:8] or re.match(r"^[\[（(]?\d+条", raw_name):
-                continue  # clipped preview line at the top edge
-            name = self._clean_name(raw_name)
-            if len(name) < 1 or name.startswith("["):
-                continue
-            body = ""
-            for l in band[1:]:
-                if l[0] - name_line[0] <= 48 * sy:
-                    body = self._clean_body(l[4])
-                    break
-            ny0 = y0 + name_line[0]
-            by0 = max(0, int(ny0 - 16 * sy))
-            by1 = min(H, int(ny0 + 12 * sy))
-            cnt = 0
-            minx = miny = 10 ** 9
-            maxx = maxy = -1
-            for yy in range(by0, by1):
-                for xx in range(bx0, bx1):
-                    r, g, b = px[xx, yy][:3]
-                    if r >= 225 and 55 <= g <= 120 and 55 <= b <= 120 and abs(g - b) <= 25:
-                        cnt += 1
-                        if xx < minx: minx = xx
-                        if xx > maxx: maxx = xx
-                        if yy < miny: miny = yy
-                        if yy > maxy: maxy = yy
-            unread = bool(cnt >= 25 and maxx - minx <= 18 * sx and maxy - miny <= 18 * sy)
-            out.append((name, body, unread))
-        return out
-
-    # ---- main loop ----
-
-    def _loop(self) -> None:
-        log(T("微信监听已就绪（微信 4.x 无 Windows 通知：改为识别微信新消息气泡与窗口聊天列表）",
-              "WeChat watcher ready (WeChat 4.x raises no Windows toast: watching bubbles & chat list instead)"))
-        active: dict[int, dict] = {}
-        last_thumb = None
-        init_needed = True
-        known: list[tuple[str, str]] = []          # unread rows already seen/notified
-        recent: list[tuple[float, str, str]] = []  # recent notifications (time, name, body)
-        cand = None                                # candidate waiting for 2nd confirmation
-        cand_hits = 0
-        was_visible = None
-        next_list = 0.0
-        while not self._stop.is_set():
-            now = time.monotonic()
-            # ---- floating bubble (poll fast) ----
-            bubbles = self._find_bubbles()
-            present = {h for h, _ in bubbles}
-            for h in list(active):
-                if h not in present:
-                    del active[h]
-            for hwnd, rect in bubbles:
-                st = active.get(hwnd)
-                if st is None:
-                    active[hwnd] = {"t0": now, "done": False}
-                    continue
-                if st["done"] or now - st["t0"] < 0.45:
-                    continue
-                st["done"] = True
-                try:
-                    self._handle_bubble(hwnd, rect)
-                except Exception as exc:
-                    log(T("微信气泡识别失败：%s", "WeChat bubble recognition failed: %s") % exc)
-            # ---- open-window chat list ----
-            if now >= next_list:
-                next_list = now + 0.7
-                try:
-                    win = self._find_main()
-                    if win is None:
-                        if was_visible is True:
-                            log(T("微信窗口已最小化/关闭：暂停读取聊天列表（保持微信窗口打开可稳定同步，最小化时仅依赖新消息气泡）",
-                                "WeChat window minimised/closed: chat-list reading paused (keep the window open for stable sync; bubbles only when minimised)"))
-                        was_visible = False
-                        init_needed = True
-                        last_thumb = None
-                        cand = None; cand_hits = 0
-                    else:
-                        if was_visible is False:
-                            log(T("微信窗口已显示：恢复读取聊天列表", "WeChat window visible: resumed chat-list reading"))
-                        was_visible = True
-                        hwnd, w, h = win
-                        im = self._capture(hwnd, w, h)
-                        if im is not None:
-                            sx, sy = w / self.REF_W, h / self.REF_H
-                            box = (int(round(102 * sx)), int(round(110 * sy)), min(w, int(round(466 * sx))), h)
-                            if box[2] - box[0] >= 80 and h - box[1] >= 100:
-                                crop = im.crop(box)
-                                thumb = crop.convert("L").resize((48, max(8, int(48 * crop.height / crop.width))))
-                                sig = thumb.tobytes()
-                                changed = sig != last_thumb
-                                # re-parse when the list changed, or once more to confirm a candidate
-                                if changed or cand is not None:
-                                    if changed:
-                                        last_thumb = sig
-                                        self._stop.wait(0.22)
-                                        win2 = self._find_main()
-                                        im = None
-                                        if win2 is not None:
-                                            h2, w2, h22 = win2
-                                            im = self._capture(h2, w2, h22)
-                                    if im is not None:
-                                        rows = self._parse_chatlist(im)
-                                        if len(rows) >= 3:
-                                            unread_rows = [(n, b) for (n, b, u) in rows if u]
-                                            if init_needed:
-                                                known = list(unread_rows)
-                                                init_needed = False
-                                                cand = None; cand_hits = 0
-                                            else:
-                                                new_rows = []
-                                                for (n, b) in unread_rows:
-                                                    if any(n == kn and self._similar(b, kb) for kn, kb in known):
-                                                        continue
-                                                    new_rows.append((n, b))
-                                                if len(new_rows) > 2:
-                                                    # list scrolled / window layout changed — re-baseline
-                                                    known = list(unread_rows)
-                                                    cand = None; cand_hits = 0
-                                                elif not new_rows:
-                                                    cand = None; cand_hits = 0
-                                                else:
-                                                    n, b = new_rows[0]
-                                                    if cand is not None and self._similar(cand[0], n) and self._similar(cand[1], b):
-                                                        cand_hits += 1
-                                                    else:
-                                                        cand = (n, b); cand_hits = 1
-                                                    if cand_hits >= 2:
-                                                        tnow = time.time()
-                                                        recent = [r for r in recent if tnow - r[0] < 25.0]
-                                                        dup = any(self._similar(b, rb) and (n == rn or self._similar(n, rn)) for _, rn, rb in recent)
-                                                        if not dup:
-                                                            text = b if b else "有新消息"
-                                                            self.hub.push_from_window("wechat", n, text)
-                                                            recent.append((tnow, n, b))
-                                                            log(T("微信列表消息 %s: %s — %s", "WeChat list %s: %s — %s") % (n, n, text))
-                                                        known.append((n, b))
-                                                        known = known[-40:]
-                                                        cand = None; cand_hits = 0
-                except Exception as exc:
-                    log(T("微信列表识别失败：%s", "WeChat chat-list recognition failed: %s") % exc)
-            self._stop.wait(0.15)
-        log(T("微信监听已停止", "WeChat watcher stopped"))
 
 
 # --------------------------------------------------------------------------- network
@@ -1213,7 +668,7 @@ class Agent:
         self.stop = threading.Event()
         self.clients: list[socket.socket] = []
         self.clients_lock = threading.Lock()
-        self.unread = {"qq": 0, "wechat": 0, "discord": 0}
+        self.unread = {"qq": 0, "discord": 0}
         self.last_notify: list[dict[str, Any]] = []
         self.started = time.time()
         self.state: dict[str, Any] = {}
@@ -1385,7 +840,7 @@ class Agent:
                         if msg.get("app") in self.unread:
                             self.unread[msg["app"]] = 0
                         else:
-                            self.unread = {"qq": 0, "wechat": 0, "discord": 0}
+                            self.unread = {"qq": 0, "discord": 0}
                         self.last_notify = []
                         self.state["notifies"] = []
                         self.state["apps"] = dict(self.unread)
@@ -1417,7 +872,7 @@ class Agent:
         print("  Address : %s  TCP %d  /  UDP discovery %d" % (ip, self.tcp_port, self.disco_port))
         print("  Mode    : %s" % (T("演示", "demo") if self.args.demo else T("实时", "live")))
         print("  Notify  : %s" % (T("演示消息", "demo messages") if self.args.demo else
-                                 T("Windows 通知 (QQ / Discord) + 微信气泡", "Windows toast (QQ / Discord) + WeChat bubble")))
+                                 T("Windows 通知 (QQ / Discord)", "Windows toast (QQ / Discord)")))
         if self.token:
             print("  %s: %s" % (T("配对码  ", "Pair    "), self.token))
         print("  Stop    : Ctrl+C")
@@ -1434,12 +889,12 @@ class Agent:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=T("BananaDeck 电脑端代理", "BananaDeck PC agent"))
-    ap.add_argument("--demo", action="store_true", help=T("使用模拟数据与模拟 QQ/微信/Discord 消息", "fake telemetry and fake QQ/WeChat/Discord messages"))
+    ap.add_argument("--demo", action="store_true", help=T("使用模拟数据与模拟 QQ/Discord 消息", "fake telemetry and fake QQ/Discord messages"))
     ap.add_argument("--port", type=int, default=DEFAULT_TCP_PORT)
     ap.add_argument("--disco-port", type=int, default=DEFAULT_DISCO_PORT)
     ap.add_argument("--interval", type=float, default=1.0, help=T("状态包间隔秒数", "seconds between state packets"))
     ap.add_argument("--token", default="", help=T("可选配对码，掌机需填写相同内容", "optional pairing code the handheld must enter"))
-    ap.add_argument("--all", action="store_true", help=T("镜像所有应用的通知（默认仅 QQ / 微信 / Discord）", "mirror notifications from every app, not only QQ/WeChat/Discord"))
+    ap.add_argument("--all", action="store_true", help=T("镜像所有应用的通知（默认仅 QQ / Discord）", "mirror notifications from every app, not only QQ / Discord"))
     ap.add_argument("--once", action="store_true", help=T("输出一次遥测 JSON 后退出", "print one telemetry sample as JSON and exit"))
     ap.add_argument("--version", action="version", version="%(prog)s " + VERSION)
     args = ap.parse_args()

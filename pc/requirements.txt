@@ -2,19 +2,16 @@
 # CPU / RAM / network / uptime telemetry
 psutil>=5.9
 
-# Screen capture + OCR used to read WeChat 4.x bubbles / chat list
-# (WeChat does not post Windows toast notifications, so it is read from pixels)
+# Icon generation at build time (tools/build_pc_exe.py); not needed at runtime
 Pillow>=9.0
 
-# Windows notification mirroring (QQ) via pywinrt + Windows OCR for WeChat;
+# Windows notification mirroring (QQ / Discord) via pywinrt.
 # winsdk is used only as a fallback if pywinrt is missing.
 winrt-runtime>=2.0
 winrt-Windows.ApplicationModel>=2.0
 winrt-Windows.Foundation>=2.0
 winrt-Windows.Foundation.Collections>=2.0
 winrt-Windows.Globalization>=2.0
-winrt-Windows.Graphics.Imaging>=2.0
-winrt-Windows.Media.Ocr>=2.0
 winrt-Windows.Storage>=2.0
 winrt-Windows.Storage.Streams>=2.0
 winrt-Windows.UI>=2.0

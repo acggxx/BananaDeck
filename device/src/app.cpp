@@ -58,21 +58,18 @@ std::string timeAgo(double ts, double epochNow) {
 
 std::string notifyAppName(const std::string& app) {
   if (app == "qq") return "QQ";
-  if (app == "wechat") return isEn() ? "WeChat" : "微信";
   if (app == "discord") return "Discord";
   return T("通知", "Notify");
 }
 
 Color notifyAppColor(const std::string& app) {
   if (app == "qq") return theme::QQ;
-  if (app == "wechat") return theme::WECHAT;
   if (app == "discord") return theme::DISCORD;
   return theme::BLUE;
 }
 
 std::string notifyBadgeGlyph(const std::string& app) {
   if (app == "qq") return "Q";
-  if (app == "wechat") return isEn() ? "W" : "微";
   if (app == "discord") return "D";
   return isEn() ? "N" : "通";
 }
@@ -415,8 +412,7 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
     std::string meta = T("暂无新消息", "No new messages");
     Color metaColor = theme::TEXT_FAINT;
     if (count > 0) {
-      meta = "QQ " + std::to_string(st.unread_qq) + " · " + T("微信 ", "WeChat ") +
-             std::to_string(st.unread_wechat) + " · Discord " + std::to_string(st.unread_discord);
+      meta = "QQ " + std::to_string(st.unread_qq) + " · Discord " + std::to_string(st.unread_discord);
       metaColor = theme::ACCENT;
     }
     ui::sectionHeading(c, RX, ui::MainY, RW, T("消息", "Messages"), meta, metaColor);
@@ -428,8 +424,8 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
       ui::topAccent(c, ex, ey, ew, theme::LINE);
 
       const std::string t1 = T("暂无新消息", "No new messages");
-      const std::string t2 = T("QQ / 微信 / Discord 消息会出现在这里",
-                               "QQ / WeChat / Discord messages show up here");
+      const std::string t2 = T("QQ / Discord 消息会出现在这里",
+                               "QQ / Discord messages show up here");
       const std::string t3 = T("电脑端开启通知权限即可同步", "Allow notifications on the PC to sync");
       const int innerX = ex + 18, innerW = ew - 36;
       const int bodyW = innerW;
@@ -857,7 +853,7 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
 
     const std::string steps[3] = {
         T("电脑上双击 BananaDeck-PC.bat", "Double-click BananaDeck-PC.bat on the PC"),
-        T("允许通知访问（QQ / 微信 / Discord）", "Allow notifications (QQ / WeChat / Discord)"),
+        T("允许通知访问（QQ / Discord）", "Allow notifications (QQ / Discord)"),
         T("保持电脑端运行，掌机会自动连接", "Keep the PC agent running — it connects automatically"),
     };
     for (int i = 0; i < 3; ++i) {
@@ -943,8 +939,8 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
            "Finds the PC via UDP 47820 on the same Wi-Fi — no manual IP needed."),
          theme::BLUE},
         {ui::Icon::Chat, T("消息镜像", "Message mirror"),
-         T("Windows 通知中的 QQ / 微信 / Discord 消息实时同步到上屏。",
-           "Mirrors QQ, WeChat & Discord notifications from Windows to the top screen."),
+         T("Windows 通知中的 QQ / Discord 消息实时同步到上屏。",
+           "Mirrors QQ and Discord notifications from Windows to the top screen."),
          theme::ACCENT},
     };
     for (int i = 0; i < 2; ++i) {

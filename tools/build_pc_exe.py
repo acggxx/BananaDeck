@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Build the standalone Windows PC agent (BananaDeck-PC.exe) with PyInstaller.
 
-The resulting exe bundles the Python runtime, psutil, Pillow and the WinRT
-projections + Windows OCR modules, so end users do NOT need Python installed.
+The resulting exe bundles the Python runtime, psutil and the WinRT notification
+projections, so end users do NOT need Python installed.
 Build-machine requirements:
     pip install -r pc/requirements.txt pyinstaller
 

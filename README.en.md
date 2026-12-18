@@ -2,7 +2,7 @@
 
 [中文](README.md) | **English**
 
-**Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / WeChat / Discord notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
+**Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / Discord notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
 Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px content width in a 12-column grid (64 + 16 gutter), 2px outlines, 2px hard shadows (0 / 2), square corners (0 radius), cards / buttons / tabs all aligned to the same straight grid, and role-based type (18–24px body / labels, 28–40px headings). The whole UI is **bilingual (Chinese / English)** and follows the system language automatically (the handheld reads `language` from BananaOS `/data/banana/settings.conf`, the PC agent reads the Windows display language; `BANANADECK_LANG=zh|en` overrides). Beyond the built-in themes it also supports **importable custom themes and configurable layouts**: drop a theme pack into `/data/BananaDeck/themes/` to change colors, corner radius / border / shadow, gradient or wallpaper backgrounds and fonts, and use `layout` to restyle the top clock/messages and bottom widgets (see [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md)). It ships with three built-in themes — **Pink (default) / Blue / Black** — plus a bundled **Cyber Green** sample theme in `themes/`. Pink and Blue follow the handheld body colors, while Black is an **EVA Unit-01 palette** (deep purple-black background + purple outlines + neon-green accent + amber `#F4A81B` text). Switch anytime on the handheld: `SELECT` or the theme button at the bottom of the lower screen opens a **theme picker** with theme names and preview images; confirm with `A` (or tap a card) and the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font — it blends right in with the system menu.
 
@@ -25,7 +25,7 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 **Top screen (1024×768)**
 
 - Big pixel clock `HH:MM` and `Month Day, Weekday` — completely local, so it keeps running even when the PC is disconnected
-- QQ / WeChat / Discord notification cards: app-colored square badge (QQ blue, WeChat green, Discord indigo), title, body up to 2 lines, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · WeChat m · Discord k`)
+- QQ / Discord notification cards: app-colored square badge (QQ blue, Discord indigo), title, body up to 2 lines, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · Discord k`)
 - Shows up to 3 of the latest messages; press `Y` to clear them all (and tell the PC agent to clear its queue too)
 - Top-right has a single status tag: `Connected` / `Pairing code required` / `Searching for PC…` (the hostname moves to the host chip in Overview); next to it is the **handheld battery tag** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
 
@@ -34,17 +34,16 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 - **Overview page**: three ring-gauge cards for CPU / memory / GPU (CPU temperature & frequency, memory available & total, GPU temperature & VRAM usage), a network card (download / upload rates + 60-second dual-color sparkline), and a system card (foreground window, uptime, **handheld battery** read directly from `/sys/class/power_supply`)
 - **Connection page**: when disconnected, a search radar + discovered-PC list + three-step setup guide; when connected, PC info (protocol / refresh / auto-discovery chips) and notes on "auto discovery / message mirroring". **Both states carry a Releases QR card** (`https://github.com/acggxx/BananaDeck/releases/`) — scan it with a phone to download the PC side
 - Bottom "Overview / Connect" buttons are touch-enabled; the theme button and `SELECT` open a **theme picker** (theme name + preview image). Use the arrow keys or press `SELECT` again to preview, `A` to apply, `B` to cancel, or tap a card directly. The applied theme is saved to `/data/BananaDeck/theme.txt` and restored on restart
-- Three built-in themes: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#6E86FF`), **Black** (**EVA Unit-01 palette**: deep purple-black `#07050D` + purple outlines `#7B3FD8` + neon-green accent `#B6FF3A` + amber text `#F4A81B` / dim `#DB9A1B`); QQ blue / WeChat green / Discord indigo app badges keep their brand colors
+- Three built-in themes: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#6E86FF`), **Black** (**EVA Unit-01 palette**: deep purple-black `#07050D` + purple outlines `#7B3FD8` + neon-green accent `#B6FF3A` + amber text `#F4A81B` / dim `#DB9A1B`); QQ blue / Discord indigo app badges keep their brand colors
 - **Custom themes & layouts**: import `/data/BananaDeck/themes/<id>/theme.json` (or a single `<id>.json` file) to override 22 color tokens, radius/border/shadow/accent bar, gradient or PNG/JPG/BMP wallpapers and fonts. Top screen supports `split` / `clock_center` presets with individual clock/status/messages visibility; bottom screen supports `default` / `no_gpu` presets or free-form `widgets` with `gauge` / `bar` styles. Example themes live under `themes/`; `tools/validate_theme.py` and GitHub Actions validate packs and `registry.json` (full guide: [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md))
 - **Bilingual UI**: the handheld reads `language` from `/data/banana/settings.conf` plus `LANG` env vars — Chinese locale shows Chinese, everything else shows English; `BANANADECK_LANG=zh|en` forces a choice
 
 **PC side (Windows 10 / 11)**
 
-- `BananaDeck-PC.exe` standalone agent (packaged from `bananadeck_pc.py` with PyInstaller): **no Python / pip / runtime needed** — just double-click `BananaDeck-PC.bat`; broadcasts a UDP beacon every 2 seconds, answers immediately when the handheld asks; once the handheld connects over TCP it pushes a state snapshot every second plus real-time QQ / WeChat / Discord notifications
+- `BananaDeck-PC.exe` standalone agent (packaged from `bananadeck_pc.py` with PyInstaller): **no Python / pip / runtime needed** — just double-click `BananaDeck-PC.bat`; broadcasts a UDP beacon every 2 seconds, answers immediately when the handheld asks; once the handheld connects over TCP it pushes a state snapshot every second plus real-time QQ / Discord notifications
 - CPU (total usage / per-core / frequency / temperature — on Windows temperature is read through the bundled LibreHardwareMonitorLib + PawnIO driver), memory, NVIDIA GPU (`nvidia-smi`: usage, temperature, VRAM), network rates (psutil), foreground window, system info
 - **QQ / Discord notification mirroring**: reads Windows Toasts through `UserNotificationListener` (pywinrt) and classifies apps by display name / AUMID; `--all` mirrors notifications from all apps. For Discord, enable desktop notifications in its settings and keep Windows Focus Assist / Do Not Disturb from blocking them
-- **WeChat notification mirroring (WeChat 4.x support)**: WeChat 4.x does not post Toasts to the Windows notification center at all, so the agent detects messages locally instead — ① the **new-message popup** at the bottom-right when WeChat is minimized / in the background (screenshot + Windows OCR reads the contact and preview); ② the **chat list** when the WeChat window is open (window capture + OCR detects conversations with red unread badges). The required Pillow, WinRT notification and Windows OCR components are all bundled into the exe; keep the WeChat window open (or just minimized, don't quit) for the most reliable sync
-- `--demo` demo mode: fake telemetry + random QQ / WeChat / Discord messages every 7–13 seconds, so you can preview the UI without a PC or these apps running
+- `--demo` demo mode: fake telemetry + random QQ / Discord messages every 7–13 seconds, so you can preview the UI without a PC or these apps running
 - The PC console output and `--help` text are bilingual too and follow the system language (`BANANADECK_LANG=zh|en` overrides)
 - The exe bundles the Python runtime and all dependencies; source mode (`bananadeck_pc.py` + `requirements.txt`) is for development and troubleshooting only
 
@@ -62,24 +61,24 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 
 ## Handheld installation
 
-Release packages (choose one; prebuilt downloads are also available on GitHub Releases: <https://github.com/acggxx/BananaDeck/releases/latest> — assets `BananaDeck-1.0.0-aarch64.zip`, `BananaDeck-1.0.0-root-drop.zip`, `BananaDeck-PC-1.0.0.zip`, `BananaDeck-1.0.0-all-in-one.zip`):
+Release packages (choose one; prebuilt downloads are also available on GitHub Releases: <https://github.com/acggxx/BananaDeck/releases/latest> — assets `BananaDeck-1.0.1-aarch64.zip`, `BananaDeck-1.0.1-root-drop.zip`, `BananaDeck-PC-1.0.1.zip`, `BananaDeck-1.0.1-all-in-one.zip`):
 
 > **The same aarch64 package works for both RG DS Plus (1024×768) and RG DS (640×480)**: display resolution is detected and scaled automatically, so no separate builds are needed.
 
-- `dist/BananaDeck-1.0.0-直接放根目录.zip`: **easiest**. Unzip its contents straight into the handheld's data partition root (the level where you can see `roms/`, usually `/data`). It already contains `BananaDeck/`, `roms/ports/BananaDeck.sh` and `roms/ports/images/BananaDeck.png`, so there is no need to run `install.sh`:
+- `dist/BananaDeck-1.0.1-直接放根目录.zip`: **easiest**. Unzip its contents straight into the handheld's data partition root (the level where you can see `roms/`, usually `/data`). It already contains `BananaDeck/`, `roms/ports/BananaDeck.sh` and `roms/ports/images/BananaDeck.png`, so there is no need to run `install.sh`:
 
   ```sh
-  scp BananaDeck-1.0.0-直接放根目录.zip root@<handheld-IP>:/data/
+  scp BananaDeck-1.0.1-直接放根目录.zip root@<handheld-IP>:/data/
   ssh root@<handheld-IP>
-  cd /data && unzip -o BananaDeck-1.0.0-直接放根目录.zip
+  cd /data && unzip -o BananaDeck-1.0.1-直接放根目录.zip
   ```
 
-- `dist/BananaDeck-1.0.0-aarch64.zip` / `dist/BananaDeck-1.0.0-直接放根目录.zip`: installer-script style. Unzip to any directory and run `sh install.sh`; the result is the same:
+- `dist/BananaDeck-1.0.1-aarch64.zip` / `dist/BananaDeck-1.0.1-直接放根目录.zip`: installer-script style. Unzip to any directory and run `sh install.sh`; the result is the same:
 
   ```sh
-  scp BananaDeck-1.0.0-aarch64.zip root@<handheld-IP>:/tmp/
+  scp BananaDeck-1.0.1-aarch64.zip root@<handheld-IP>:/tmp/
   ssh root@<handheld-IP>
-  cd /tmp && unzip -o BananaDeck-1.0.0-aarch64.zip
+  cd /tmp && unzip -o BananaDeck-1.0.1-aarch64.zip
   sh install.sh
   ```
 
@@ -91,14 +90,12 @@ Release packages (choose one; prebuilt downloads are also available on GitHub Re
 
 2. Back on the handheld home screen: **Ports** → **BananaDeck**. If the Ports list has not refreshed on first launch, exit and re-enter the menu or reboot the handheld.
 
-3. Run the PC agent (Windows): unzip `dist/BananaDeck-PC-1.0.0.zip` and double-click `BananaDeck-PC.bat`. **No Python, pip or extra runtime needed** — the exe bundles the runtime, psutil, Pillow, WinRT notification / OCR components and the LibreHardwareMonitorLib CPU temperature library (about 30 MB total, calls `BananaDeck-PC.exe` in the same folder). To preview first, double-click `BananaDeck-PC-demo.bat`, or check the "Connection" page on the handheld for guidance.
+3. Run the PC agent (Windows): unzip `dist/BananaDeck-PC-1.0.1.zip` and double-click `BananaDeck-PC.bat`. **No Python, pip or extra runtime needed** — the exe bundles the runtime, psutil, Pillow and WinRT notification components and the LibreHardwareMonitorLib CPU temperature library (about 30 MB total, calls `BananaDeck-PC.exe` in the same folder). To preview first, double-click `BananaDeck-PC-demo.bat`, or check the "Connection" page on the handheld for guidance.
 
 4. The handheld and the PC must be on the **same Wi-Fi / LAN**; when Windows Firewall pops up for the first time, allow **Private networks** for `BananaDeck-PC.exe` (UDP 47820 + TCP 47821).
 
 > **Notification permission**: Windows 11 requires allowing `BananaDeck-PC.exe` under Settings → Privacy & security → Notifications (the agent pops up the authorization request on first run). This is required for QQ message mirroring; without it the status panel still works, but QQ messages won't be mirrored.
 >
-> **WeChat messages**: WeChat 4.x does not write messages to Windows notifications, so the PC agent reads them through window screenshots + Windows OCR (the bottom-right new-message popup and the WeChat chat list's red unread badges). Keep WeChat logged in; leaving the WeChat window open (not minimized to the tray) gives the most stable chat-list sync, while minimized mode relies on the new-message popup. The required Pillow, WinRT notification and OCR components are all bundled in `BananaDeck-PC.exe` — no extra installation needed.
-
 ### Optional configuration
 
 | File (on the handheld under `/data/BananaDeck/`) | Purpose |
@@ -162,7 +159,7 @@ BananaDeck/
 ├── pc/
 │   ├── BananaDeck-PC.exe     Windows standalone agent (no Python needed, build output)
 │   ├── bananadeck_pc.py      Windows agent source (development / troubleshooting)
-│   ├── requirements.txt      Source-mode dependencies: psutil + pywinrt (notifications / OCR) + Pillow
+│   ├── requirements.txt      Source-mode dependencies: psutil + pywinrt (notifications) + Pillow
 │   ├── BananaDeck-PC.bat     Double-click launcher (calls the standalone exe)
 │   ├── BananaDeck-PC-demo.bat Double-click demo mode
 │   ├── lhm/                  LibreHardwareMonitorLib.dll etc. (CPU temperature, MPL-2.0, includes NOTICE)
@@ -193,8 +190,8 @@ BananaDeck/
 | --- | --- |
 | Handheld → PC | `{"t":"hello","proto":1,"device":"RG DS Plus","token":"..."}` |
 | PC → handheld | `{"t":"welcome","proto":1,"name":"<hostname>","ver":"1.0.1"}` or `{"t":"denied","why":"token"}` |
-| PC → handheld | Every `--interval` seconds (default 1 s): `{"t":"state","cpu":{...},"mem":{...},"gpu":{...},"net":{...},"sys":{...},"apps":{"qq":n,"wechat":m,"discord":k},"notifies":[...]}` |
-| PC → handheld | New message, immediately: `{"t":"notify","id":...,"app":"qq"|"wechat"|"discord","title":"...","body":"...","ts":...}` |
+| PC → handheld | Every `--interval` seconds (default 1 s): `{"t":"state","cpu":{...},"mem":{...},"gpu":{...},"net":{...},"sys":{...},"apps":{"qq":n,"discord":k},"notifies":[...]}` |
+| PC → handheld | New message, immediately: `{"t":"notify","id":...,"app":"qq"|"discord","title":"...","body":"...","ts":...}` |
 | Handheld → PC | `{"t":"ping","ts":...}` → `{"t":"pong","ts":...}` (every 5 seconds) |
 | Handheld → PC | `{"t":"cmd","op":"clear_notify"}` / `{"t":"cmd","op":"demo_notify"}` |
 
@@ -246,10 +243,10 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **Shows "Pairing code required"**: the handheld's `/data/BananaDeck/token.txt` differs from the PC's `--token`, or the PC agent was started without `--token`.
 - **GPU is empty**: only NVIDIA is supported (`nvidia-smi` in PATH); with integrated graphics / AMD cards the GPU card shows `--`, and everything else still works.
 - **CPU temperature shows `--°C`**: psutil on Windows has no temperature API, so the PC agent reads CPU package sensors through the bundled LibreHardwareMonitorLib, which needs the PawnIO driver on the PC (run `winget install namazso.PawnIO` in an elevated terminal, then reopen the PC agent; on some machines the exe also needs to run as administrator). Without the driver only CPU temperature stays `--°C`; other metrics are unaffected. Linux hosts use psutil directly and need no driver.
-- **No QQ / WeChat / Discord messages**: ① QQ and Discord both rely on Windows notification access — allow BananaDeck-PC.exe under Settings → System → Notifications, or rerun `BananaDeck-PC.bat` and accept the prompt; for Discord also enable desktop notifications in its settings and keep Windows Focus Assist / Do Not Disturb from blocking them; ② WeChat 4.x does not use system notifications, so the PC agent reads WeChat popups / chat list instead — keep WeChat logged in and don't quit; for stable sync keep the main WeChat window open (when minimized it can only rely on popups and may miss messages that don't show a popup); the Pillow and OCR components are bundled in the exe; ③ first verify card rendering with `BananaDeck-PC.exe --demo`.
+- **No QQ / Discord messages**: both rely on Windows notification access — allow BananaDeck-PC.exe under Settings → System → Notifications, or rerun `BananaDeck-PC.bat` and accept the prompt; for Discord also enable desktop notifications in its settings and keep Windows Focus Assist / Do Not Disturb from blocking them. Then verify card rendering with `BananaDeck-PC.exe --demo`.
 - **Wrong UI language**: it follows the system by default — the handheld reads `language` from `/data/banana/settings.conf` (`zh-*` → Chinese, anything else → English), the PC agent reads the Windows display language; set `BANANADECK_LANG=zh` or `en` to force one (export it before `launch.sh` on the handheld, or `set BANANADECK_LANG=en` on Windows).
 - **Changing the theme**: press `SELECT` or touch the "Theme" button at the bottom of the lower screen to open the theme picker, then choose by theme name and preview image; you can also set `/data/BananaDeck/theme.txt` to a theme `id` and restart the app. Drop custom themes into `/data/BananaDeck/themes/<id>/` (or a single `<id>.json`); see [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md).
-- **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.0-aarch64.zip` or `BananaDeck-1.0.0-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
+- **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.1-aarch64.zip` or `BananaDeck-1.0.1-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
 - **Logs**: handheld `/data/BananaDeck/bananadeck.log`; PC agent prints directly to the terminal.
 
 ## Contributors
