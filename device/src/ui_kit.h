@@ -96,7 +96,7 @@ int headerChip(Canvas& c, int x, int y, const std::string& text,
 void button(Canvas& c, int x, int y, const std::string& label, bool selected);
 void themeButton(Canvas& c, int x, int y, const std::string& label);
 
-// Key hint: 32-high keycap (min width 40, 16px text padding) + 8 gap + 20 action label.
+// Key hint: 32-high keycap (min width 36) + 8 gap + 20/24 action label.
 int keyHintWidth(Canvas& c, const std::string& key, const std::string& desc);
 int keyHint(Canvas& c, int x, int cy, const std::string& key,
             const std::string& desc, Color keyColor = theme::TEXT,

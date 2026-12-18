@@ -203,26 +203,21 @@ void themeButton(Canvas& c, int x, int y, const std::string& label) {
                  ButtonW - 44 - 18, theme::TEXT, label, 0);
 }
 
-namespace {
-constexpr int kKeyHintMinW = 40;
-constexpr int kKeyHintPad = 16;
-}  // namespace
-
 int keyHintWidth(Canvas& c, const std::string& key, const std::string& desc) {
-  const int bw = std::max(kKeyHintMinW, c.textWidth(FONT_LATIN, 20, key) + kKeyHintPad);
-  return bw + Space8 + c.textWidth(FONT_LATIN, 20, desc);
+  const int bw = std::max(36, c.textWidth(FONT_LATIN, 20, key) + 12);
+  return bw + 8 + c.textWidth(FONT_LATIN, 20, desc);
 }
 
 int keyHint(Canvas& c, int x, int cy, const std::string& key,
             const std::string& desc, Color keyColor, Color descColor) {
   const int kw = c.textWidth(FONT_LATIN, 20, key);
-  const int bw = std::max(kKeyHintMinW, kw + kKeyHintPad);
+  const int bw = std::max(36, kw + 12);
   const int by = cy - 16;
   surface(c, x, by, bw, 32, theme::SURFACE, theme::BORDER, true);
   textCenter(c, 20, x + 2, by + 2, bw - 4, 28, keyColor, key);
   const int lh = c.fontLineHeight(FONT_LATIN, 20);
-  c.text(FONT_LATIN, 20, x + bw + Space8, cy - lh / 2, descColor, desc);
-  return bw + Space8 + c.textWidth(FONT_LATIN, 20, desc);
+  c.text(FONT_LATIN, 20, x + bw + 8, cy - lh / 2, descColor, desc);
+  return bw + 8 + c.textWidth(FONT_LATIN, 20, desc);
 }
 
 void sectionHeading(Canvas& c, int x, int y, int w, const std::string& title,
@@ -230,7 +225,7 @@ void sectionHeading(Canvas& c, int x, int y, int w, const std::string& title,
   c.fillRect(x, y, 4, 32, theme::ACCENT);
   c.textEllipsis(FONT_LATIN, 32, x + 16, y, w - 16, theme::TEXT, title, 0);
   if (!meta.empty())
-    c.textEllipsis(FONT_LATIN, 20, x + 16, y + 40, w - 16, metaColor, meta, 0);
+    c.textEllipsis(FONT_LATIN, 20, x + 16, y + 36, w - 16, metaColor, meta, 0);
 }
 
 void pageHeader(Canvas& c, int y, const std::string& title,

@@ -220,11 +220,8 @@ void App::drawCardHeader(Canvas& c, int x, int y, int w, ui::Icon kind,
   const int textMax = std::max(24, (chipW > 0 ? rightEdge - chipW - 12 : rightEdge) - tx);
   ui::iconTile(c, ix, iy, 32, kind, accent);
   c.textEllipsis(FONT_LATIN, 32, tx, iy, textMax, theme::TEXT, title, 0);
-  if (!sub.empty()) {
-    int ssz = 20;
-    while (ssz > 16 && c.textWidth(FONT_LATIN, ssz, sub) > textMax) --ssz;
-    c.textEllipsis(FONT_LATIN, ssz, tx, iy + 34, textMax, theme::TEXT_FAINT, sub, 0);
-  }
+  if (!sub.empty())
+    c.textEllipsis(FONT_LATIN, 20, tx, iy + 32, textMax, theme::TEXT_FAINT, sub, 0);
 }
 
 void App::drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind,
@@ -609,7 +606,7 @@ void App::drawFooter(Canvas& c, const State& st) {
       {"SELECT", T("主题", "Theme")},
       {"START", T("退出", "Exit")},
   };
-  const int gap = ui::Space8;
+  const int gap = 4;
   int total = gap * 4;
   for (const auto& h : hints) total += ui::keyHintWidth(c, h.key, h.desc);
   int hx = ui::Right - total;
