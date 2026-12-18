@@ -4,6 +4,13 @@
 
 **Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / Discord notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
+## What's New in v1.0.1
+
+- **Theme picker**: press `SELECT` or the footer theme button to open a secondary menu and choose by **theme name + preview image** (see below). `←/→` move within a row, `↑/↓` move a row and turn pages, `A` applies, `B` cancels, or just tap a card. The active card has a bold outline and a ▶ marker; the choice is saved to `theme.txt` and restored on restart
+- **Importable custom themes & configurable layouts**: drop a theme pack into `/data/BananaDeck/themes/` to customize 22 color tokens, radius / border / shadow, gradient or wallpaper backgrounds, fonts, and the layout of top-screen clock/messages and bottom widgets. Ships with `tools/validate_theme.py` and a GitHub Actions check; a template and 4 sample themes (Cyber Green / Asuka / EVA Duo / Minimal) are included
+- **QQ / Discord notification mirroring**: the PC agent reads Windows system notifications and pushes them to the handheld in real time, with app-colored badges, title, body and relative time; new messages flash and the unread summary reads `QQ n · Discord k` (**WeChat notifications are no longer mirrored**)
+- **Bilingual UI**: follows the system language automatically (the handheld reads the BananaOS config, the PC agent reads the Windows display language), or force one with `BANANADECK_LANG=zh|en`
+
 Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px content width in a 12-column grid (64 + 16 gutter), 2px outlines, 2px hard shadows (0 / 2), square corners (0 radius), cards / buttons / tabs all aligned to the same straight grid, and role-based type (18–24px body / labels, 28–40px headings). The whole UI is **bilingual (Chinese / English)** and follows the system language automatically (the handheld reads `language` from BananaOS `/data/banana/settings.conf`, the PC agent reads the Windows display language; `BANANADECK_LANG=zh|en` overrides). Beyond the built-in themes it also supports **importable custom themes and configurable layouts**: drop a theme pack into `/data/BananaDeck/themes/` to change colors, corner radius / border / shadow, gradient or wallpaper backgrounds and fonts, and use `layout` to restyle the top clock/messages and bottom widgets (see [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md)). It ships with three built-in themes — **Pink (default) / Blue / Black** — plus a bundled **Cyber Green** sample theme in `themes/`. Pink and Blue follow the handheld body colors, while Black is an **EVA Unit-01 palette** (deep purple-black background + purple outlines + neon-green accent + amber `#F4A81B` text). Switch anytime on the handheld: `SELECT` or the theme button at the bottom of the lower screen opens a **theme picker** with theme names and preview images; confirm with `A` (or tap a card) and the choice is remembered automatically, with Pixelify Sans + Fusion Pixel CJK font — it blends right in with the system menu.
 
 ![BananaDeck top and bottom screens](docs/screenshots/preview-en.png)
@@ -17,6 +24,10 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 | Pink (default · Coral Pink: light pink background, from the Coral Pink body) | Blue (Metallic Blue, from the Metallic Blue body) | Black (EVA Unit-01 palette: deep purple-black + purple outlines + neon-green accent + amber `#F4A81B` text) |
 | --- | --- | --- |
 | ![Pink theme](docs/screenshots/theme-pink-en.png) | ![Blue theme](docs/screenshots/theme-blue-en.png) | ![Black theme](docs/screenshots/theme-black-en.png) |
+
+**Theme picker** (theme name + preview image, opened with `SELECT`)
+
+![Theme picker](docs/screenshots/theme-picker-en.png)
 
 ---
 
@@ -54,8 +65,8 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 - **RG DS auto-adaptation**: the same binary supports both the RG DS Plus (two 1024×768 panels) and the RG DS (two 640×480 4-inch IPS panels). At startup it reads the real resolution of both DSI panels from KMS; the logical layout is still drawn at 1024×768, and if a panel is not 1024×768 the frame is area-averaged down to the actual panel resolution (640×480 is exactly 5/8). Touch input is normalized from the raw coordinate range back to 1024×768 logical coordinates, and buttons, touch, theme switching and the PC protocol are identical — no separate build needed
 - Draws TrueType text itself (stb_truetype, per-codepoint fallback between Latin and CJK fonts); square cards (2px outline + 2px hard shadow), ring gauges and pixel-style icons are all rendered procedurally; CJK wrapping applies basic kinsoku (no leading punctuation) and English wraps on word boundaries
 - Built-in pure C++ QR encoder (byte mode, ECC level M, versions 1–6, picks the best of 8 masks) with no external dependencies; the connection page QR is generated on the fly
-- Three color themes switchable at runtime (Pink / Blue / EVA Unit-01), with the background cache rebuilt immediately
-- Flat background cache + scanline rasterization; measured ~65 ms/frame, a steady ~12 fps
+- Switch between all loaded themes at runtime via the theme picker (3 built-in + custom themes), with the background cache rebuilt immediately
+- Flat background cache + scanline rasterization + image decode cache; measured ~12–30 ms/frame (~26 ms with the theme picker open)
 
 ---
 

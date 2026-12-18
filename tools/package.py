@@ -195,15 +195,15 @@ def handheld_files() -> list[tuple[str, str, int]]:
         files.append(("BananaDeck/assets/fonts/" + fn, os.path.join(fonts_dir, fn), 0o644))
     shots_dir = os.path.join(ROOT, "docs", "screenshots")
     for fn in ("top.png", "bottom.png", "connect.png", "settings.png", "preview.png",
-               "theme-pink.png", "theme-blue.png", "theme-black.png",
+               "theme-pink.png", "theme-blue.png", "theme-black.png", "theme-picker.png",
                "top-en.png", "bottom-en.png", "connect-en.png", "settings-en.png", "preview-en.png",
-               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png"):
+               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png", "theme-picker-en.png"):
         files.append(("BananaDeck/screenshots/" + fn, os.path.join(shots_dir, fn), 0o644))
     # docs/screenshots are referenced from README as docs/screenshots/... -> mirror that path too.
     for fn in ("top.png", "bottom.png", "connect.png", "settings.png", "preview.png", "icon.png",
-               "theme-pink.png", "theme-blue.png", "theme-black.png",
+               "theme-pink.png", "theme-blue.png", "theme-black.png", "theme-picker.png",
                "top-en.png", "bottom-en.png", "connect-en.png", "settings-en.png", "preview-en.png",
-               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png"):
+               "theme-pink-en.png", "theme-blue-en.png", "theme-black-en.png", "theme-picker-en.png"):
         files.append(("BananaDeck/docs/screenshots/" + fn, os.path.join(shots_dir, fn), 0o644))
     # 1.0.1+: importable custom themes and their documentation.
     themes_dir = os.path.join(ROOT, "themes")
