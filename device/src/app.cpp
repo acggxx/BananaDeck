@@ -25,6 +25,7 @@ namespace bd {
 namespace {
 
 constexpr int BY = 768;
+constexpr int kTopLeftW = 544;   // top screen: clock column width; messages sit at 600..984
 constexpr const char* kReleasesUrl = "https://github.com/acggxx/BananaDeck/releases/";
 
 int pctInt(bool has, double pct) {
@@ -47,7 +48,7 @@ std::string timeAgo(double ts, double epochNow) {
   if (d < 60) return T("刚刚", "just now");
   if (d < 3600) {
     int m = int(d / 60);
-    if (isEn()) return std::to_string(m) + (m == 1 ? " min ago" : " min ago");
+    if (isEn()) return std::to_string(m) + (m == 1 ? " min ago" : " mins ago");
     return std::to_string(m) + " 分钟前";
   }
   int h = int(d / 3600);
@@ -175,11 +176,10 @@ void App::ingest(const State& st, double now) {
 }
 
 void App::drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist,
-                    Color color) {
+                    Color color, double scaleMax) {
   const int n = int(hist.size());
   if (n < 2) return;
-  double mx = 1.0;
-  for (double v : hist) mx = std::max(mx, v);
+  const double mx = std::max(1.0, scaleMax);
   auto pt = [&](int i) {
     int px = x + int(std::lround(double(i) * double(w - 1) / double(n - 1)));
     int py = y + h - 2 - int(std::lround(std::clamp(hist[i] / mx, 0.0, 1.0) * double(h - 4)));
@@ -191,6 +191,17 @@ void App::drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<doub
     auto [x1, y1] = pt(i + 1);
     c.line(float(x0), float(y0), float(x1), float(y1), 2.0f, color);
   }
+}
+
+void App::drawRadar(Canvas& c, int cx, int cy, int maxR, double now, Color accent) {
+  if (maxR < 30) return;
+  for (int i = 0; i < 3; ++i) {
+    const float phase = float(std::fmod(now * 0.55 + i / 3.0, 1.0));
+    const float r = float(maxR) * (0.35f + 0.65f * phase);
+    const int alpha = int((1.0f - phase) * 110.0f);
+    c.ring(cx, cy, r, 2, withAlpha(accent, alpha));
+  }
+  ui::iconTile(c, cx - 26, cy - 26, 32, ui::Icon::Monitor, accent);
 }
 
 void App::drawCardHeader(Canvas& c, int x, int y, int w, ui::Icon kind,
@@ -209,8 +220,11 @@ void App::drawCardHeader(Canvas& c, int x, int y, int w, ui::Icon kind,
   const int textMax = std::max(24, (chipW > 0 ? rightEdge - chipW - 12 : rightEdge) - tx);
   ui::iconTile(c, ix, iy, 32, kind, accent);
   c.textEllipsis(FONT_LATIN, 32, tx, iy, textMax, theme::TEXT, title, 0);
-  if (!sub.empty())
-    c.textEllipsis(FONT_LATIN, 20, tx, iy + 32, textMax, theme::TEXT_FAINT, sub, 0);
+  if (!sub.empty()) {
+    int ssz = 20;
+    while (ssz > 16 && c.textWidth(FONT_LATIN, ssz, sub) > textMax) --ssz;
+    c.textEllipsis(FONT_LATIN, ssz, tx, iy + 34, textMax, theme::TEXT_FAINT, sub, 0);
+  }
 }
 
 void App::drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind,
@@ -256,7 +270,7 @@ void App::drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind,
     const int plh = c.fontLineHeight(FONT_LATIN, 20);
     c.text(FONT_LATIN, 20, nx + nw + 2, ny + nlh - plh - 4, theme::TEXT_DIM, pctMark);
   }
-  const std::string cap = T("当前占用", "usage");
+  const std::string cap = T("当前占用", "Usage");
   c.textEllipsis(FONT_LATIN, 20, gx, gy + 96 + 4, 96, theme::TEXT_FAINT, cap, 1);
 
   const int colX = x + 18 + 96 + 16;
@@ -294,7 +308,10 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
   }
   const int groupW = statusW + (hasBatt ? 8 + battW : 0);
   const int groupX = ui::Right - groupW;
-  ui::headerChip(c, groupX, ui::HeaderY, statusLabel, statusDot);
+  // Searching / pairing states breathe gently so the screen never looks frozen.
+  const float pulse = conn ? 1.0f
+                          : (0.65f + 0.35f * (0.5f + 0.5f * std::sin(float(now) * 4.0f)));
+  ui::headerChip(c, groupX, ui::HeaderY, statusLabel, statusDot, theme::TEXT, pulse);
   if (hasBatt) {
     const int bx = ui::Right - battW;
     ui::surface(c, bx, ui::HeaderY, battW, 60, theme::SURFACE, theme::BORDER, true);
@@ -322,15 +339,15 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
     if (sw <= avail) ui::textCenter(c, 20, sx, ui::HeaderY, sw, 60, theme::TEXT_DIM, sub);
   }
 
-  ui::divider(c, 96);
+  ui::divider(c, ui::RuleY);
 
-  const int LX = 40, LW = 544;
-  const int RX = 600, RW = 384;
-  constexpr int NotifyY = 190;
-  constexpr int NotifyGap = 12;
-  constexpr int NotifyH = 152;
+  const int LX = ui::Margin, LW = kTopLeftW;
+  const int RX = LX + LW + ui::Gutter, RW = ui::Right - RX;
+  constexpr int NotifyY = ui::MainY + 76;  // 190
+  constexpr int NotifyGap = ui::Space8;
+  constexpr int NotifyH = 162;
   constexpr int NotifyBottom = NotifyY + 3 * NotifyH + 2 * NotifyGap;
-  ui::sectionHeading(c, LX, 114, LW, T("本地时间", "Local time"));
+  ui::sectionHeading(c, LX, ui::MainY, LW, T("本地时间", "Local time"));
 
   const int count = int(st.notifies.size());
   std::string meta = T("暂无新消息", "No new messages");
@@ -340,7 +357,7 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
            std::to_string(st.unread_wechat) + " · Discord " + std::to_string(st.unread_discord);
     metaColor = theme::ACCENT;
   }
-  ui::sectionHeading(c, RX, 114, RW, T("消息", "Messages"), meta, metaColor);
+  ui::sectionHeading(c, RX, ui::MainY, RW, T("消息", "Messages"), meta, metaColor);
 
   // H03 — clock and date. Seconds are intentionally absent.
   char hm[16];
@@ -385,7 +402,7 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
 
   // N02 / N03 — notifications.
   if (count == 0) {
-    const int ex = RX, ey = 190, ew = RW, eh = 284;
+    const int ex = RX, ey = NotifyY, ew = RW, eh = 284;
     ui::surface(c, ex, ey, ew, eh, theme::SURFACE, theme::BORDER, true);
     ui::topAccent(c, ex, ey, ew, theme::LINE);
 
@@ -436,19 +453,23 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
       const int alh = c.fontLineHeight(FONT_LATIN, 18);
       c.text(FONT_LATIN, 18, RX + cw - 18 - aw, ay + (asz - alh) / 2, theme::TEXT_FAINT, ago);
 
-      c.textEllipsis(FONT_LATIN, 28, RX + 18, cy + 70, cw - 36, theme::TEXT, n.title, 0);
+      c.textEllipsis(FONT_LATIN, 28, RX + 18, cy + 68, cw - 36, theme::TEXT, n.title, 0);
       if (!n.body.empty())
-        c.textEllipsis(FONT_LATIN, 22, RX + 18, cy + 106, cw - 36, theme::TEXT_DIM, n.body, 0);
+        c.paragraph(FONT_LATIN, 22, RX + 18, cy + 102, cw - 36, 26, theme::TEXT_DIM, n.body, 2);
     }
-
+  }
+  if (count > 0) {
+    const int hw = ui::keyHintWidth(c, "Y", T("清除消息", "Clear"));
+    ui::keyHint(c, ui::Right - hw, 720, "Y", T("清除消息", "Clear"), theme::TEXT, theme::TEXT_DIM);
   }
 }
 
 void App::drawOverview(Canvas& c, const State& st, double epochNow) {
   (void)epochNow;
-  const int top = BY + 114;
-  const int cw = 304, ch = 304;
-  const int xs[3] = {40, 360, 680};
+  const int top = BY + ui::MainY;
+  const int cw = ui::ThirdW, ch = 304;
+  const int xs[3] = {ui::Margin, ui::Margin + cw + ui::Gutter,
+                     ui::Margin + 2 * (cw + ui::Gutter)};
 
   // CPU
   {
@@ -502,9 +523,10 @@ void App::drawOverview(Canvas& c, const State& st, double epochNow) {
   }
 
   // Second row: network + system (464 + 16 + 464 = 944).
-  const int ry = BY + 434, rh = 238;
+  const int ry = top + ch + ui::Gutter;
+  const int rh = BY + ui::ContentBottom - ry;
   {
-    int x = 40, w = 464;
+    int x = ui::Margin, w = ui::HalfW;
     ui::surface(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true);
     ui::topAccent(c, x, ry, w, theme::BLUE);
     drawCardHeader(c, x, ry, w, ui::Icon::Network, T("网络", "Network"),
@@ -530,13 +552,19 @@ void App::drawOverview(Canvas& c, const State& st, double epochNow) {
     while (usz > 24 && c.textWidth(FONT_LATIN, usz, uv) > colW) usz -= 2;
     c.textEllipsis(FONT_LATIN, usz, ux, valueY, colW, theme::TEXT, uv, 0);
 
-    const int sparkH = 40;
-    const int sparkY = ry + rh - 18 - sparkH;
-    drawSpark(c, lx, sparkY, w - 36, sparkH, downHist, theme::BLUE);
-    drawSpark(c, lx, sparkY, w - 36, sparkH, upHist, theme::WARN);
+    if (st.has_net) {
+      // Both traces share one scale so a 18x difference in magnitude is visible.
+      double sparkMax = 1.0;
+      for (double v : downHist) sparkMax = std::max(sparkMax, v);
+      for (double v : upHist) sparkMax = std::max(sparkMax, v);
+      const int sparkH = 40;
+      const int sparkY = ry + rh - ui::Inset - sparkH;
+      drawSpark(c, lx, sparkY, w - 36, sparkH, downHist, theme::BLUE, sparkMax);
+      drawSpark(c, lx, sparkY, w - 36, sparkH, upHist, theme::WARN, sparkMax);
+    }
   }
   {
-    int x = 520, w = 464;
+    int x = ui::Margin + ui::HalfW + ui::Gutter, w = ui::HalfW;
     ui::surface(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true);
     ui::topAccent(c, x, ry, w, theme::ACCENT);
     drawCardHeader(c, x, ry, w, ui::Icon::System, T("系统", "System"),
@@ -567,10 +595,11 @@ void App::drawOverview(Canvas& c, const State& st, double epochNow) {
 
 void App::drawFooter(Canvas& c, const State& st) {
   (void)st;
-  const int y = BY + 684;
-  ui::button(c, 40, y, T("概览", "Overview"), page == 0);
-  ui::button(c, 168, y, T("连接", "Connect"), page == 1);
-  ui::themeButton(c, 296, y, theme::currentLabel());
+  const int y = BY + ui::FooterY;
+  const int bx = ui::Margin;
+  ui::button(c, bx, y, T("概览", "Overview"), page == 0);
+  ui::button(c, bx + ui::ButtonW + ui::ButtonGap, y, T("连接", "Connect"), page == 1);
+  ui::themeButton(c, bx + 2 * (ui::ButtonW + ui::ButtonGap), y, theme::currentLabel());
 
   struct Hint { const char* key; const char* desc; };
   const Hint hints[5] = {
@@ -580,11 +609,11 @@ void App::drawFooter(Canvas& c, const State& st) {
       {"SELECT", T("主题", "Theme")},
       {"START", T("退出", "Exit")},
   };
-  const int gap = 4;
+  const int gap = ui::Space8;
   int total = gap * 4;
   for (const auto& h : hints) total += ui::keyHintWidth(c, h.key, h.desc);
   int hx = ui::Right - total;
-  const int cy = y + 30;
+  const int cy = y + ui::ButtonH / 2;
   for (const auto& h : hints) {
     int w = ui::keyHint(c, hx, cy, h.key, h.desc, theme::TEXT, theme::TEXT_DIM);
     hx += w + gap;
@@ -592,11 +621,11 @@ void App::drawFooter(Canvas& c, const State& st) {
 }
 
 void App::drawConnection(Canvas& c, const State& st, double now, double epochNow) {
-  (void)now;
   (void)epochNow;
 
   if (!st.connected) {
-    const int x = 40, y = BY + 114, w = 624, h = 558;
+    const int x = ui::Margin, y = BY + ui::MainY, h = ui::MainH;
+    const int w = ui::ContentW - ui::ThirdW - ui::Gutter;
     ui::surface(c, x, y, w, h, theme::SURFACE, theme::BORDER, true);
     ui::topAccent(c, x, y, w, theme::WARN);
 
@@ -640,16 +669,23 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
       c.textEllipsis(FONT_LATIN, 22, ix + 44, sy + 2, iw - 44, theme::TEXT_DIM, steps[i], 0);
     }
 
-    const int footY = y + h - 18 - 24;
+    const int footY = y + h - ui::Inset - 24;
+    if (!st.denied) {
+      // Searching radar breathes in the free space between the steps and the footnote.
+      const int stepsBottom = rowsY + 2 * 44 + 32;
+      const int freeH = footY - stepsBottom;
+      const int maxR = (freeH - 20) / 2;
+      if (maxR >= 30) drawRadar(c, x + w / 2, stepsBottom + 10 + maxR, maxR, now, theme::WARN);
+    }
     c.text(FONT_LATIN, 20, ix, footY, theme::TEXT_FAINT, "UDP 47820 · TCP 47821");
 
-    drawQrCard(c, 680, y, 304, 558);
+    drawQrCard(c, ui::Right - ui::ThirdW, y, ui::ThirdW, h);
     return;
   }
 
   // C02 — connected device header card.
   {
-    const int x = 40, y = BY + 114, w = 944, h = 160;
+    const int x = ui::Margin, y = BY + ui::MainY, w = ui::ContentW, h = 160;
     ui::surface(c, x, y, w, h, theme::SURFACE, theme::BORDER, true);
     ui::topAccent(c, x, y, w, theme::OK);
 
@@ -700,8 +736,8 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
 
   // C03 features + C04 QR on the second row.
   {
-    const int fy = BY + 114 + 160 + 16;
-    const int fh = BY + 672 - fy, fw = 304;
+    const int fy = BY + ui::MainY + 160 + ui::Gutter;
+    const int fh = BY + ui::ContentBottom - fy, fw = ui::ThirdW;
     struct Feat { ui::Icon icon; const char* title; const char* desc; Color accent; };
     const Feat feats[2] = {
         {ui::Icon::Wifi, T("自动发现", "Auto discovery"),
@@ -714,7 +750,7 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
          theme::ACCENT},
     };
     for (int i = 0; i < 2; ++i) {
-      const int fx = 40 + i * 320;
+      const int fx = ui::Margin + i * (ui::ThirdW + ui::Gutter);
       ui::surface(c, fx, fy, fw, fh, theme::SURFACE, theme::BORDER, true);
       ui::topAccent(c, fx, fy, fw, feats[i].accent);
       ui::iconTile(c, fx + 18, fy + 18, 32, feats[i].icon, feats[i].accent);
@@ -723,12 +759,12 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
       c.paragraph(FONT_LATIN, 22, fx + 18, fy + 18 + 52 + 16 + 36 + 8, fw - 36, 30,
                   theme::TEXT_DIM, feats[i].desc, 6);
     }
-    drawQrCard(c, 680, fy, fw, fh);
+    drawQrCard(c, ui::Right - ui::ThirdW, fy, fw, fh);
   }
 }
 
 void App::drawBottom(Canvas& c, const State& st, double now, double epochNow) {
-  const int hy = BY + 24;
+  const int hy = BY + ui::HeaderY;
   if (page == 0) {
     const std::string host = st.connected ? hostName(st) : T("未连接", "Offline");
     const std::string right = st.connected ? T("实时同步中 · 1 秒", "Live sync · 1s")
@@ -741,7 +777,7 @@ void App::drawBottom(Canvas& c, const State& st, double now, double epochNow) {
     ui::pageHeader(c, hy, T("连接与设置", "Connection & Settings"), std::string(), theme::OK,
                    right, st.connected ? theme::OK : theme::WARN);
   }
-  ui::divider(c, BY + 96);
+  ui::divider(c, BY + ui::RuleY);
 
   if (page == 0)
     drawOverview(c, st, epochNow);

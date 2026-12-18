@@ -5,3 +5,7 @@ __pycache__/
 *.pyc
 *.miora
 Thumbs.db
+
+# ui-review renders locally; only sheets + harness are tracked
+ui-review/screens/
+ui-review/baseline/

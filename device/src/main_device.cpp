@@ -19,6 +19,7 @@
 #include "input.h"
 #include "model.h"
 #include "net.h"
+#include "ui_kit.h"
 
 using namespace bd;
 
@@ -287,13 +288,22 @@ int main(int argc, char** argv) {
       cycleTheme();
     }
     if (in.tap) {
-      // Footer controls live at local bottom y 684..744 (120 wide, gap 8):
-      // Overview x 40..160, Connect x 168..288, Theme x 296..416.
+      // Footer controls share the exact same geometry as App::drawFooter.
       logf("tap %.0f,%.0f", in.tapX, in.tapY);
-      if (in.tapY >= 680 && in.tapY <= 752) {
-        if (in.tapX >= 40 && in.tapX <= 160) { if (app.page != 0) logf("tap: page -> 0"); app.page = 0; }
-        else if (in.tapX >= 168 && in.tapX <= 288) { if (app.page != 1) logf("tap: page -> 1"); app.page = 1; }
-        else if (in.tapX >= 296 && in.tapX <= 416) { cycleTheme(); }
+      const int fy = bd::ui::FooterY;
+      const int btn0 = bd::ui::Margin;
+      const int btn1 = btn0 + bd::ui::ButtonW + bd::ui::ButtonGap;
+      const int btn2 = btn1 + bd::ui::ButtonW + bd::ui::ButtonGap;
+      if (in.tapY >= fy - 4 && in.tapY <= fy + bd::ui::ButtonH + 8) {
+        if (in.tapX >= btn0 && in.tapX <= btn0 + bd::ui::ButtonW) {
+          if (app.page != 0) logf("tap: page -> 0");
+          app.page = 0;
+        } else if (in.tapX >= btn1 && in.tapX <= btn1 + bd::ui::ButtonW) {
+          if (app.page != 1) logf("tap: page -> 1");
+          app.page = 1;
+        } else if (in.tapX >= btn2 && in.tapX <= btn2 + bd::ui::ButtonW) {
+          cycleTheme();
+        }
       }
     }
     if (app.page != page) {

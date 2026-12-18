@@ -19,6 +19,24 @@ void frame(Canvas& c, float x, float y, float w, float h, float stroke,
              std::max(1, int(std::lround(h - 2 * pad))), fill);
 }
 
+// Shorten text with an ellipsis so it fits maxW (UTF-8 / codepoint safe).
+std::string fitText(Canvas& c, int size, int maxW, const std::string& s) {
+  if (maxW <= 0) return std::string();
+  if (c.textWidth(FONT_LATIN, size, s) <= maxW) return s;
+  const std::string ell = "…";
+  const int ellW = c.textWidth(FONT_LATIN, size, ell);
+  std::string out;
+  int w = 0;
+  for (uint32_t cp : utf8Decode(s)) {
+    const std::string ch = utf8Encode(cp);
+    const int cw = c.textWidth(FONT_LATIN, size, ch);
+    if (w + cw + ellW > maxW) break;
+    out += ch;
+    w += cw;
+  }
+  return out + ell;
+}
+
 }  // namespace
 
 void surface(Canvas& c, int x, int y, int w, int h, Color fill, Color border,
@@ -154,10 +172,12 @@ int headerChipWidth(Canvas& c, const std::string& text, bool dot) {
 }
 
 int headerChip(Canvas& c, int x, int y, const std::string& text, Color dotColor,
-               Color textColor) {
+               Color textColor, float dotAlpha) {
   const int w = headerChipWidth(c, text, true);
   surface(c, x, y, w, 60, theme::SURFACE, theme::BORDER, true);
-  c.fillRect(x + 18, y + 24, 12, 12, dotColor);
+  Color dot = dotColor;
+  dot.a = uint8_t(std::lround(std::clamp(float(dotColor.a) * dotAlpha, 0.0f, 255.0f)));
+  c.fillRect(x + 18, y + 24, 12, 12, dot);
   const int lh = c.fontLineHeight(FONT_LATIN, 20);
   c.text(FONT_LATIN, 20, x + 42, y + (60 - lh) / 2, textColor, text);
   return w;
@@ -167,10 +187,8 @@ void button(Canvas& c, int x, int y, const std::string& label, bool selected) {
   surface(c, x, y, ButtonW, ButtonH, selected ? theme::SURFACE2 : theme::SURFACE,
           selected ? theme::ACCENT : theme::BORDER, true);
   if (selected) c.fillRect(x + 2, y + ButtonH - 6, ButtonW - 4, 4, theme::ACCENT);
-  const int lh = c.fontLineHeight(FONT_LATIN, 24);
   textCenter(c, 24, x + 2, y + 2, ButtonW - 4, ButtonH - 4,
              selected ? theme::ACCENT : theme::TEXT, label);
-  (void)lh;
 }
 
 void themeButton(Canvas& c, int x, int y, const std::string& label) {
@@ -185,21 +203,26 @@ void themeButton(Canvas& c, int x, int y, const std::string& label) {
                  ButtonW - 44 - 18, theme::TEXT, label, 0);
 }
 
+namespace {
+constexpr int kKeyHintMinW = 40;
+constexpr int kKeyHintPad = 16;
+}  // namespace
+
 int keyHintWidth(Canvas& c, const std::string& key, const std::string& desc) {
-  const int bw = std::max(36, c.textWidth(FONT_LATIN, 20, key) + 12);
-  return bw + 8 + c.textWidth(FONT_LATIN, 20, desc);
+  const int bw = std::max(kKeyHintMinW, c.textWidth(FONT_LATIN, 20, key) + kKeyHintPad);
+  return bw + Space8 + c.textWidth(FONT_LATIN, 20, desc);
 }
 
 int keyHint(Canvas& c, int x, int cy, const std::string& key,
             const std::string& desc, Color keyColor, Color descColor) {
   const int kw = c.textWidth(FONT_LATIN, 20, key);
-  const int bw = std::max(36, kw + 12);
+  const int bw = std::max(kKeyHintMinW, kw + kKeyHintPad);
   const int by = cy - 16;
   surface(c, x, by, bw, 32, theme::SURFACE, theme::BORDER, true);
   textCenter(c, 20, x + 2, by + 2, bw - 4, 28, keyColor, key);
   const int lh = c.fontLineHeight(FONT_LATIN, 20);
-  c.text(FONT_LATIN, 20, x + bw + 8, cy - lh / 2, descColor, desc);
-  return bw + 8 + c.textWidth(FONT_LATIN, 20, desc);
+  c.text(FONT_LATIN, 20, x + bw + Space8, cy - lh / 2, descColor, desc);
+  return bw + Space8 + c.textWidth(FONT_LATIN, 20, desc);
 }
 
 void sectionHeading(Canvas& c, int x, int y, int w, const std::string& title,
@@ -207,7 +230,7 @@ void sectionHeading(Canvas& c, int x, int y, int w, const std::string& title,
   c.fillRect(x, y, 4, 32, theme::ACCENT);
   c.textEllipsis(FONT_LATIN, 32, x + 16, y, w - 16, theme::TEXT, title, 0);
   if (!meta.empty())
-    c.textEllipsis(FONT_LATIN, 20, x + 16, y + 36, w - 16, metaColor, meta, 0);
+    c.textEllipsis(FONT_LATIN, 20, x + 16, y + 40, w - 16, metaColor, meta, 0);
 }
 
 void pageHeader(Canvas& c, int y, const std::string& title,
@@ -218,11 +241,17 @@ void pageHeader(Canvas& c, int y, const std::string& title,
   const int tw = c.textWidth(FONT_LATIN, 40, title);
   const int lh = c.fontLineHeight(FONT_LATIN, 40);
   c.text(FONT_LATIN, 40, tx, y + (HeaderH - lh) / 2, theme::TEXT, title);
-  if (!hostChip.empty()) {
-    chip(c, tx + tw + 12, y + 12, hostChip, theme::BORDER, theme::TEXT, true, hostDot);
-  }
   const int sw = c.textWidth(FONT_LATIN, 20, status);
   const int gx = Right - 20 - sw;
+  if (!hostChip.empty()) {
+    const int chipX = tx + tw + Space12;
+    const int maxChipW = gx - Space12 - chipX;
+    constexpr int kChipOverhead = 12 + 18;  // chipWidth: 6+6 padding + dot 10 + 8 gap
+    if (maxChipW >= kChipOverhead + 20) {
+      const std::string fitted = fitText(c, 20, maxChipW - kChipOverhead, hostChip);
+      chip(c, chipX, y + 12, fitted, theme::BORDER, theme::TEXT, true, hostDot);
+    }
+  }
   c.fillRect(gx, y + 24, 12, 12, statusDot);
   const int slh = c.fontLineHeight(FONT_LATIN, 20);
   c.text(FONT_LATIN, 20, gx + 20, y + (HeaderH - slh) / 2, theme::TEXT_DIM, status);

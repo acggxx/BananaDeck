@@ -44,7 +44,9 @@ class App {
   void drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind, const std::string& title,
                      const std::string& sub, Color accent, bool hasPct, double pct,
                      const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
-  void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist, Color color);
+  void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist,
+                 Color color, double scaleMax);
+  void drawRadar(Canvas& c, int cx, int cy, int maxR, double now, Color accent);
   void drawFooter(Canvas& c, const State& st);
   void paintBackground(Canvas& c);
   void drawBrightnessOsd(Canvas& c, double now);

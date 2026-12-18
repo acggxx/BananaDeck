@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -116,8 +117,8 @@ int hostDefaultLang() {
 }
 
 int main(int argc, char** argv) {
-  std::string fonts = "D:/WANDA/BananaDeck/device/assets/fonts";
-  std::string out = "D:/WANDA/BananaDeck/build/shots";
+  std::string fonts = "device/assets/fonts";
+  std::string out = "build/shots";
   std::string themeName = "pink";
   std::string langOpt = "";
   for (int i = 1; i + 1 < argc; ++i) {
@@ -134,6 +135,8 @@ int main(int argc, char** argv) {
     if (l < 0) l = hostDefaultLang();
     setLang(l);
   }
+  std::error_code ec;
+  std::filesystem::create_directories(out, ec);
   theme::applyTheme(theme::themeFromName(themeName));
   Canvas c(1024, 1536);
   if (!c.loadFonts(fonts)) {

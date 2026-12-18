@@ -42,9 +42,17 @@ constexpr int Space40 = 40;
 
 constexpr int Border = 2;
 constexpr int Shadow = 2;  // only two elevations: 0 (flat) or 2
+constexpr int Inset = Border + Space16;  // 18: border + 16px card padding
+
+// Shared column grid: 944 content width, 16 gutter.
+constexpr int Gutter = Space16;
+constexpr int HalfW = (ContentW - Gutter) / 2;      // 464: two-column row
+constexpr int ThirdW = (ContentW - 2 * Gutter) / 3; // 304: three-column row
+constexpr int ContentBottom = FooterY - Space12;    // 672: bottom edge of page content
 
 constexpr int ButtonW = 120;
 constexpr int ButtonH = 60;
+constexpr int ButtonGap = Space8;
 
 enum class Icon {
   Chip,
@@ -80,14 +88,15 @@ int chip(Canvas& c, int x, int y, const std::string& text,
 // Top-bar chip: 60 high, 16px inset, 2px shadow.
 int headerChipWidth(Canvas& c, const std::string& text, bool dot = true);
 int headerChip(Canvas& c, int x, int y, const std::string& text,
-               Color dotColor, Color textColor = theme::TEXT);
+               Color dotColor, Color textColor = theme::TEXT,
+               float dotAlpha = 1.0f);
 
 // Button: 60 high, 16px horizontal inset. Selected uses accent border,
 // surface2 fill, accent label and a bottom inset bar.
 void button(Canvas& c, int x, int y, const std::string& label, bool selected);
 void themeButton(Canvas& c, int x, int y, const std::string& label);
 
-// Key hint: 32-high keycap (min width 36) + 8 gap + 20/24 action label.
+// Key hint: 32-high keycap (min width 40, 16px text padding) + 8 gap + 20 action label.
 int keyHintWidth(Canvas& c, const std::string& key, const std::string& desc);
 int keyHint(Canvas& c, int x, int cy, const std::string& key,
             const std::string& desc, Color keyColor = theme::TEXT,

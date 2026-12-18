@@ -17,17 +17,17 @@ fi
 
 if [[ -n "${PYTHON:-}" ]]; then
   PY_BIN="$PYTHON"
-elif python3 -c 'import PIL' >/dev/null 2>&1; then
+elif command -v python3 >/dev/null 2>&1 && python3 -c 'import PIL' >/dev/null 2>&1; then
   PY_BIN="$(command -v python3)"
-elif [[ -x "$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3" ]]; then
-  PY_BIN="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3"
+elif command -v python >/dev/null 2>&1 && python -c 'import PIL' >/dev/null 2>&1; then
+  PY_BIN="$(command -v python)"
 else
   echo "error: no Python with Pillow found. Set PYTHON=/path/to/python." >&2
   exit 1
 fi
 
 if ! "$PY_BIN" -c 'import PIL' >/dev/null 2>&1; then
-  echo "error: $PY_BIN does not have Pillow installed." >&2
+  echo "error: $PY_BIN does not have Pillow installed (python -m pip install pillow)." >&2
   exit 1
 fi
 
@@ -46,4 +46,4 @@ echo "==> render all screens / states / themes / languages"
 echo "==> convert, verify, build boards"
 "$PY_BIN" ui-review/source/postprocess.py
 
-echo "Done. Open ui-review/index.html, or view ui-review/sheets/overview-zh-pink.png."
+echo "Done. View ui-review/sheets/overview-zh-pink.png or the local PNGs under ui-review/screens/."

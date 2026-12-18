@@ -25,14 +25,14 @@ The UI uses a **flat pixel-grid style**: 40px side margins, a 944px content widt
 **Top screen (1024×768)**
 
 - Big pixel clock `HH:MM` and `Month Day, Weekday` — completely local, so it keeps running even when the PC is disconnected
-- QQ / WeChat / Discord notification cards: app-colored square badge (QQ blue, WeChat green, Discord indigo), title, single-line truncated body, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · WeChat m · Discord k`)
+- QQ / WeChat / Discord notification cards: app-colored square badge (QQ blue, WeChat green, Discord indigo), title, body up to 2 lines, relative time; when a new message arrives the card border flashes and the unread summary updates (`QQ n · WeChat m · Discord k`)
 - Shows up to 3 of the latest messages; press `Y` to clear them all (and tell the PC agent to clear its queue too)
 - Top-right has a single status tag: `Connected` / `Pairing code required` / `Searching for PC…` (the hostname moves to the host chip in Overview); next to it is the **handheld battery tag** (battery icon + percentage; charging / full shown in green with "Charging / Full" label; turns red at ≤15%)
 
 **Bottom screen (1024×768)**
 
 - **Overview page**: three ring-gauge cards for CPU / memory / GPU (CPU temperature & frequency, memory available & total, GPU temperature & VRAM usage), a network card (download / upload rates + 60-second dual-color sparkline), and a system card (foreground window, uptime, **handheld battery** read directly from `/sys/class/power_supply`)
-- **Connection page**: when disconnected, a discovered-PC list + three-step setup guide; when connected, PC info (protocol / refresh / auto-discovery chips) and notes on "auto discovery / message mirroring". **Both states carry a Releases QR card** (`https://github.com/acggxx/BananaDeck/releases/`) — scan it with a phone to download the PC side
+- **Connection page**: when disconnected, a search radar + discovered-PC list + three-step setup guide; when connected, PC info (protocol / refresh / auto-discovery chips) and notes on "auto discovery / message mirroring". **Both states carry a Releases QR card** (`https://github.com/acggxx/BananaDeck/releases/`) — scan it with a phone to download the PC side
 - Bottom "Overview / Connect" rectangular tabs and the theme button are touch-enabled; `SELECT` cycles themes (Pink → Blue → Black) and saves to `/data/BananaDeck/theme.txt`, persisted across restarts
 - Three themes: **Pink** (default; Coral Pink: light coral background `#F3CEC9` + dark brown text + brick-red accent `#A5413D`), **Blue** (Metallic Blue: indigo background + royal blue `#6E86FF`), **Black** (**EVA Unit-01 palette**: deep purple-black `#07050D` + purple outlines `#7B3FD8` + neon-green accent `#B6FF3A` + amber text `#F4A81B` / dim `#DB9A1B`); QQ blue / WeChat green / Discord indigo app badges keep their brand colors
 - **Bilingual UI**: the handheld reads `language` from `/data/banana/settings.conf` plus `LANG` env vars — Chinese locale shows Chinese, everything else shows English; `BANANADECK_LANG=zh|en` forces a choice

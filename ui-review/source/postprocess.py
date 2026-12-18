@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Convert reviewer BMPs, check the full gallery, and build presentation sheets.
+"""Convert reviewer BMPs, verify the generated set, and build presentation sheets.
 
-Run with a Python that has Pillow. On macOS + this repo's DSH runtime that is:
-  /Users/majirefy/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3
+Run with a Python that has Pillow (python -m pip install pillow), usually through
+ui-review/regenerate.sh (PYTHON=/path/to/python overrides the interpreter).
 """
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
@@ -101,19 +100,9 @@ def check_assets() -> None:
     if wrong_size:
         raise SystemExit("wrong screenshot dimensions:\n" + "\n".join(wrong_size))
 
-    html = (UI / "index.html").read_text(encoding="utf-8")
-    wanted = re.findall(r'<img [^>]*data-shot="([^"]+)"', html)
-    if len(wanted) != len(ALL_SHOTS) or set(wanted) != set(ALL_SHOTS):
-        raise SystemExit(f"index.html data-shot list mismatch: {wanted}")
-    for lang in LANG:
-        for theme in THEME:
-            for shot in ALL_SHOTS:
-                if f"../screens/{lang}/{theme}/{shot}.png" in html:
-                    raise SystemExit("index.html has a non-gallery page-relative screen path")
     print(
         f"checked {len(ALL_SHOTS)} shots x {len(LANG)} languages x {len(THEME)} themes "
-        f"= {len(ALL_SHOTS) * len(LANG) * len(THEME)} PNGs; "
-        f"index.html references {len(wanted)} unique shots"
+        f"= {len(ALL_SHOTS) * len(LANG) * len(THEME)} PNGs"
     )
 
 
@@ -171,7 +160,7 @@ def make_overview() -> None:
     d.line([m, fy, w - m, fy], fill=LINE, width=1)
     d.text(
         (m, fy + 16),
-        "完整 102 张 · 3 配色 × 2 语言 × 17 张画面   →   ui-review/index.html",
+        "完整 102 张 · 3 配色 × 2 语言 × 17 张画面   →   ui-review/screens/（本地生成）",
         font=font(14), fill=DIM,
     )
     save(im, "overview-zh-pink.png")
