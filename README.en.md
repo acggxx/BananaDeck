@@ -264,6 +264,7 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 
 - [@acggxx](https://github.com/acggxx) — project author
 - [@Majirefy](https://github.com/Majirefy) — shared UI kit and layout refactor (PR #1)
+- [@zjz1012](https://github.com/zjz1012) — custom themes and configurable layout system (PR #2)
 
 ## License
 
