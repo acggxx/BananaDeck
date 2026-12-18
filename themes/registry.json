@@ -1,7 +1,21 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-18T02:37:28Z",
+  "updated_at": "2026-12-18T03:20:55Z",
   "themes": [
+    {
+      "id": "asuka-02",
+      "version": "1.0.0",
+      "name": {
+        "zh": "明日香",
+        "en": "Asuka"
+      },
+      "author": "zjz1012",
+      "description": "EVA 二号机明日香插画主题：红黑机甲配色 + 半透明悬浮卡片 + 上屏居中大时钟",
+      "min_app_version": "1.1.0",
+      "path": "themes/asuka-02",
+      "theme_json_sha256": "1cc98339ad41260f7c2df24cfa59dd3b939888b26deeef49f404c2bd8e8403c6",
+      "preview": "themes/asuka-02/preview.png"
+    },
     {
       "id": "cyber-green",
       "version": "1.0.0",
@@ -15,6 +29,20 @@
       "path": "themes/cyber-green",
       "theme_json_sha256": "2bd7005eb3794646030967598943b38c80363fbd928350a28496c82e4f6174a5",
       "preview": "themes/cyber-green/preview.png"
+    },
+    {
+      "id": "eva-duo",
+      "version": "1.0.0",
+      "name": {
+        "zh": "香丽",
+        "en": "EVA Duo"
+      },
+      "author": "zjz1012",
+      "description": "EVA 明日香（左·红）× 绫波丽（右·蓝）侧身对望渐变主题，半透明卡片 + 居中大时钟",
+      "min_app_version": "1.1.0",
+      "path": "themes/eva-duo",
+      "theme_json_sha256": "693bffbbac4e9e45c7da5d9fa44a5524de2c9669ab4a724c47b9b356ee517ef1",
+      "preview": "themes/eva-duo/preview.png"
     },
     {
       "id": "minimal-clock",

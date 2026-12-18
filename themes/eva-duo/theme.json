@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "eva-duo",
+  "version": "1.0.0",
+  "name": {
+    "zh": "香丽",
+    "en": "EVA Duo"
+  },
+  "author": "zjz1012",
+  "description": "EVA 明日香（左·红）× 绫波丽（右·蓝）侧身对望渐变主题，半透明卡片 + 居中大时钟",
+  "min_app_version": "1.1.0",
+  "base": "blue",
+  "colors": {
+    "bg": "#0F0C18",
+    "bg_top": "#1A0A12",
+    "bg_bot": "#0A1424",
+    "surface": "#12101CD0",
+    "surface2": "#1B182BD8",
+    "surface3": "#292540",
+    "accent": "#E63946",
+    "accent_soft": "#341624",
+    "text": "#F5F7FF",
+    "text_dim": "#C5CEE8",
+    "text_faint": "#8F9BBF",
+    "line": "#353254",
+    "border": "#6C7CE0",
+    "shadow": "#07060CAA",
+    "ok": "#5BC0EB",
+    "blue": "#64B5F6",
+    "warn": "#FFB703",
+    "err": "#FF4D6D",
+    "on_accent": "#FFFFFF"
+  },
+  "style": {
+    "radius": 8,
+    "border_width": 2,
+    "shadow_offset": 4,
+    "shadow_enabled": true,
+    "accent_bar_height": 4
+  },
+  "background": {
+    "type": "image",
+    "top": "bg_top.jpg",
+    "bottom": "bg_bottom.jpg",
+    "dim": 0.16
+  },
+  "layout": {
+    "top": {
+      "preset": "clock_center"
+    },
+    "bottom": {
+      "preset": "default"
+    }
+  }
+}
