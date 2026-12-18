@@ -156,9 +156,11 @@ int main(int argc, char** argv) {
   int probeSec = 8;
   std::string dumpDir;
   double dumpEvery = 0.0;
+  bool pickerProbe = false;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     if (a == "--probe") probe = true;
+    else if (a == "--picker") pickerProbe = true;
     else if (a == "--seconds" && i + 1 < argc) probeSec = std::atoi(argv[++i]);
     else if (a == "--dump" && i + 1 < argc) { dumpDir = argv[++i]; if (dumpEvery <= 0.0) dumpEvery = 2.0; }
     else if (a == "--dump-every" && i + 1 < argc) dumpEvery = std::atof(argv[++i]);
@@ -234,8 +236,15 @@ int main(int argc, char** argv) {
   logf("started: proto=1 layout=1024x768x2 (auto-scaled to panel size) mode=%s", probe ? "probe" : "live");
 
   App app;
-  auto cycleTheme = [&]() {
-    theme::nextTheme();
+  if (pickerProbe) {
+    app.openThemePicker();
+    logf("theme picker: open (probe)");
+  }
+  auto applyThemeIndex = [&](int index) {
+    const int n = theme::count();
+    if (n <= 0) return;
+    const int id = ((index % n) + n) % n;
+    theme::applyTheme(id);
     canvas.applyThemeFonts(theme::FONTS.latin, theme::FONTS.cjk);
     app.invalidateBackground();
     saveTheme(dataRoot);
@@ -260,55 +269,89 @@ int main(int argc, char** argv) {
     if (!probe) input.poll(in);
     if (probe && nowSeconds() >= probeEnd) break;
 
-    if (in.pressed[PAD_B]) {
-      if (app.page != 0) {
-        app.page = 0;
-        logf("key B: back to overview");
+    // SELECT / the footer theme button opens a secondary theme picker. While
+    // it is open SELECT (or the arrow keys) previews the next theme; A confirms
+    // and B cancels.
+    if (in.pressed[PAD_SELECT]) {
+      if (!app.themePickerOpen) {
+        app.openThemePicker();
+        logf("theme picker: open");
       } else {
-        logf("key B: exit");
-        running = false;
+        app.moveThemePicker(1);
       }
     }
-    if (in.pressed[PAD_START] || in.pressed[PAD_QUIT]) {
-      logf("key %s: exit", in.pressed[PAD_START] ? "START" : "MODE");
-      running = false;
-    }
-    if (in.pressed[PAD_A] || in.pressed[PAD_L1] || in.pressed[PAD_R1]) {
-      app.page = app.page == 0 ? 1 : 0;
-      logf("key %s: page -> %d", in.pressed[PAD_A] ? "A" : (in.pressed[PAD_L1] ? "L1" : "R1"), app.page);
-    }
-    if (in.pressed[PAD_X]) {
-      net.requestRediscover();
-      logf("key X: rediscover");
-    }
-    if (in.pressed[PAD_Y]) {
-      net.sendClearNotify();
-      std::lock_guard<std::mutex> lk(shared.mu);
-      shared.state.notifies.clear();
-      shared.state.unread_qq = shared.state.unread_wechat = shared.state.unread_discord = 0;
-      shared.state.last_notify_id = 0;
-      logf("key Y: clear notifications");
-    }
-    if (in.pressed[PAD_SELECT]) {
-      cycleTheme();
-    }
-    if (in.tap) {
-      // Footer controls share the exact same geometry as App::drawFooter.
-      logf("tap %.0f,%.0f", in.tapX, in.tapY);
-      const int fy = bd::ui::FooterY;
-      const int btn0 = bd::ui::Margin;
-      const int btn1 = btn0 + bd::ui::ButtonW + bd::ui::ButtonGap;
-      const int btn2 = btn1 + bd::ui::ButtonW + bd::ui::ButtonGap;
-      if (in.tapY >= fy - 4 && in.tapY <= fy + bd::ui::ButtonH + 8) {
-        if (in.tapX >= btn0 && in.tapX <= btn0 + bd::ui::ButtonW) {
-          if (app.page != 0) logf("tap: page -> 0");
+
+    if (app.themePickerOpen) {
+      if (in.pressed[PAD_UP] || in.pressed[PAD_LEFT]) app.moveThemePicker(-1);
+      if (in.pressed[PAD_DOWN] || in.pressed[PAD_RIGHT]) app.moveThemePicker(1);
+      if (in.pressed[PAD_A]) {
+        applyThemeIndex(app.themePickerSelection());
+        app.closeThemePicker();
+        logf("theme picker: apply");
+      } else if (in.pressed[PAD_B]) {
+        app.closeThemePicker();
+        logf("theme picker: cancel");
+      }
+      if (in.tap) {
+        logf("tap %.0f,%.0f (picker)", in.tapX, in.tapY);
+        const int picked = app.themePickerTap(int(in.tapX), int(in.tapY));
+        if (picked >= 0) {
+          applyThemeIndex(picked);
+          logf("theme picker: apply tap -> %d", picked);
+        } else {
+          logf("theme picker: cancel tap");
+        }
+        app.closeThemePicker();
+      }
+    } else {
+      if (in.pressed[PAD_B]) {
+        if (app.page != 0) {
           app.page = 0;
-        } else if (in.tapX >= btn1 && in.tapX <= btn1 + bd::ui::ButtonW) {
-          if (app.page != 1) logf("tap: page -> 1");
-          app.page = 1;
-        } else if (in.tapX >= btn2 &&
-                   in.tapX <= btn2 + bd::ui::themeButtonWidth(canvas, theme::currentLabel())) {
-          cycleTheme();
+          logf("key B: back to overview");
+        } else {
+          logf("key B: exit");
+          running = false;
+        }
+      }
+      if (in.pressed[PAD_START] || in.pressed[PAD_QUIT]) {
+        logf("key %s: exit", in.pressed[PAD_START] ? "START" : "MODE");
+        running = false;
+      }
+      if (in.pressed[PAD_A] || in.pressed[PAD_L1] || in.pressed[PAD_R1]) {
+        app.page = app.page == 0 ? 1 : 0;
+        logf("key %s: page -> %d", in.pressed[PAD_A] ? "A" : (in.pressed[PAD_L1] ? "L1" : "R1"), app.page);
+      }
+      if (in.pressed[PAD_X]) {
+        net.requestRediscover();
+        logf("key X: rediscover");
+      }
+      if (in.pressed[PAD_Y]) {
+        net.sendClearNotify();
+        std::lock_guard<std::mutex> lk(shared.mu);
+        shared.state.notifies.clear();
+        shared.state.unread_qq = shared.state.unread_wechat = shared.state.unread_discord = 0;
+        shared.state.last_notify_id = 0;
+        logf("key Y: clear notifications");
+      }
+      if (in.tap) {
+        // Footer controls share the exact same geometry as App::drawFooter.
+        logf("tap %.0f,%.0f", in.tapX, in.tapY);
+        const int fy = bd::ui::FooterY;
+        const int btn0 = bd::ui::Margin;
+        const int btn1 = btn0 + bd::ui::ButtonW + bd::ui::ButtonGap;
+        const int btn2 = btn1 + bd::ui::ButtonW + bd::ui::ButtonGap;
+        if (in.tapY >= fy - 4 && in.tapY <= fy + bd::ui::ButtonH + 8) {
+          if (in.tapX >= btn0 && in.tapX <= btn0 + bd::ui::ButtonW) {
+            if (app.page != 0) logf("tap: page -> 0");
+            app.page = 0;
+          } else if (in.tapX >= btn1 && in.tapX <= btn1 + bd::ui::ButtonW) {
+            if (app.page != 1) logf("tap: page -> 1");
+            app.page = 1;
+          } else if (in.tapX >= btn2 &&
+                     in.tapX <= btn2 + bd::ui::themeButtonWidth(canvas, theme::currentLabel())) {
+            app.openThemePicker();
+            logf("theme picker: open (tap)");
+          }
         }
       }
     }

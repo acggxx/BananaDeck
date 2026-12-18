@@ -1034,6 +1034,142 @@ void App::drawBrightnessOsd(Canvas& c, double now) {
   c.text(FONT_LATIN, 24, pctX + (pw - pwText), y + (h - plh) / 2, theme::TEXT, pct);
 }
 
+namespace {
+
+constexpr int kPickerCols = 2;
+constexpr int kPickerRows = 3;
+constexpr int kPickerPerPage = kPickerCols * kPickerRows;
+constexpr int kPickerCardW = 464;
+constexpr int kPickerCardH = 186;
+constexpr int kPickerGapX = 16;
+constexpr int kPickerGapY = 12;
+constexpr int kPickerTop = 96;
+
+struct PickerCard {
+  int x, y, w, h;
+};
+
+PickerCard pickerCard(int slot) {
+  const int col = slot % kPickerCols;
+  const int row = slot / kPickerCols;
+  return PickerCard{ui::Margin + col * (kPickerCardW + kPickerGapX),
+                    kPickerTop + row * (kPickerCardH + kPickerGapY), kPickerCardW, kPickerCardH};
+}
+
+void drawThemeSwatch(Canvas& c, const ThemeDef& d, int x, int y, int w, int h) {
+  const ThemeColors& col = d.colors;
+  c.fillRect(x, y, w, h, col.bg_top);
+  c.fillRect(x, y + 36, w, 2, col.border);
+  c.text(FONT_LATIN, 24, x + 12, y + 5, col.text, "12:34");
+
+  const int cw = (w - 36) / 2;
+  const int cardY = y + 50;
+  const int cardH = h - 62;
+  c.fillRect(x + 12, cardY, cw, cardH, col.surface);
+  c.fillRect(x + 12, cardY, 4, 20, col.accent);
+  c.fillRect(x + 12 + cw + 12, cardY, cw, cardH, col.surface2);
+  c.fillRect(x + 12 + cw + 12, cardY, 4, 20, col.accent);
+  c.fillRect(x + 24, cardY + 30, cw - 24, 8, col.line);
+  c.fillRect(x + 24, cardY + 48, cw - 52, 8, col.text_dim);
+  c.fillRect(x + 12 + cw + 24, cardY + 30, cw - 24, 8, col.line);
+  c.fillRect(x + 12 + cw + 24, cardY + 48, cw - 52, 8, col.text_dim);
+  c.fillRect(x + w - 18, y + 8, 4, h - 16, col.accent);
+}
+
+}  // namespace
+
+void App::openThemePicker() {
+  const int n = theme::count();
+  themePickerSel = n > 0 ? theme::themeFromName(theme::currentName()) : 0;
+  themePickerOpen = true;
+}
+
+void App::moveThemePicker(int delta) {
+  const int n = theme::count();
+  if (n <= 0) return;
+  themePickerSel = ((themePickerSel + delta) % n + n) % n;
+}
+
+int App::themePickerTap(int x, int y) {
+  if (!themePickerOpen || x < 0 || y < 0 || y >= ui::PanelH) return -1;
+  const int n = theme::count();
+  const int page = themePickerSel / kPickerPerPage;
+  for (int slot = 0; slot < kPickerPerPage; ++slot) {
+    const int idx = page * kPickerPerPage + slot;
+    if (idx >= n) break;
+    const PickerCard card = pickerCard(slot);
+    if (x >= card.x && x <= card.x + card.w && y >= card.y && y <= card.y + card.h) return idx;
+  }
+  return -1;
+}
+
+void App::drawThemePicker(Canvas& c) {
+  if (!themePickerOpen) return;
+  const int n = theme::count();
+#ifdef BD_PROFILE_PICKER
+  const double tp0 = nowSeconds();
+#endif
+  c.fillRect(0, BY, ui::PanelW, ui::PanelH, rgb(0x000000));
+#ifdef BD_PROFILE_PICKER
+  const double tp1 = nowSeconds();
+#endif
+
+  const std::string title = T("选择主题", "Select theme");
+  c.text(FONT_LATIN, 30, ui::Margin, BY + 26, theme::TEXT, title);
+  const std::string hint = T("← → 选择   A 确认   B 取消", "← → select   A apply   B cancel");
+  c.text(FONT_LATIN, 20, ui::Right - c.textWidth(FONT_LATIN, 20, hint), BY + 34,
+         theme::TEXT_DIM, hint);
+
+  const int pages = std::max(1, (n + kPickerPerPage - 1) / kPickerPerPage);
+  const int page = std::min(pages - 1, themePickerSel / kPickerPerPage);
+  if (pages > 1) {
+    const std::string pager = std::to_string(page + 1) + "/" + std::to_string(pages);
+    c.text(FONT_LATIN, 20, ui::Right - c.textWidth(FONT_LATIN, 20, pager) - 4, BY + 60,
+           theme::ACCENT, pager);
+  }
+
+#ifdef BD_PROFILE_PICKER
+  const double tp2 = nowSeconds();
+#endif
+  const int current = n > 0 ? theme::themeFromName(theme::currentName()) : -1;
+  for (int slot = 0; slot < kPickerPerPage; ++slot) {
+    const int idx = page * kPickerPerPage + slot;
+    if (idx >= n) break;
+    const ThemeDef& d = theme::all()[size_t(idx)];
+    const bool selected = idx == themePickerSel;
+    const PickerCard card = pickerCard(slot);
+    ui::surface(c, card.x, BY + card.y, card.w, card.h, theme::SURFACE,
+                selected ? theme::ACCENT : theme::BORDER, false);
+    if (selected) ui::topAccent(c, card.x + 2, BY + card.y, card.w - 4, theme::ACCENT);
+
+    const int ix = card.x + 12, iy = BY + card.y + 12;
+    const int iw = card.w - 24, ih = 116;
+    if (d.previewPath.empty() || !c.drawImageCover(ix, iy, iw, ih, d.previewPath)) {
+      drawThemeSwatch(c, d, ix, iy, iw, ih);
+    }
+
+    const std::string name = isEn() ? d.nameEn : d.nameZh;
+    c.text(FONT_LATIN, 24, card.x + 14, BY + card.y + 140,
+           selected ? theme::ACCENT : theme::TEXT, name);
+    if (idx == current) {
+      const std::string active = T("当前", "active");
+      const int aw = c.textWidth(FONT_LATIN, 20, active);
+      c.text(FONT_LATIN, 20, card.x + card.w - 14 - aw, BY + card.y + 142,
+             theme::TEXT_FAINT, active);
+    }
+  }
+#ifdef BD_PROFILE_PICKER
+  const double tp3 = nowSeconds();
+  static double lastProfile = 0.0;
+  if (tp3 - lastProfile > 1.0) {
+    lastProfile = tp3;
+    std::printf("[picker] dim=%.1f head=%.1f cards=%.1f total=%.1f ms\n",
+                (tp1 - tp0) * 1000.0, (tp2 - tp1) * 1000.0, (tp3 - tp2) * 1000.0,
+                (tp3 - tp0) * 1000.0);
+  }
+#endif
+}
+
 void App::draw(Canvas& c, const State& st, const DateTime& dt, double now, double epochNow) {
   if (bgCache_.size() != c.pixels().size()) {
     paintBackground(c);
@@ -1044,6 +1180,7 @@ void App::draw(Canvas& c, const State& st, const DateTime& dt, double now, doubl
   drawTop(c, st, dt, now, epochNow);
   drawBottom(c, st, now, epochNow);
   drawBrightnessOsd(c, now);
+  drawThemePicker(c);
 }
 
 }  // namespace bd

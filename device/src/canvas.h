@@ -64,6 +64,10 @@ class Canvas {
     const stbtt_fontinfo* info() const { return reinterpret_cast<const stbtt_fontinfo*>(stbuf.data()); }
     stbtt_fontinfo* info() { return reinterpret_cast<stbtt_fontinfo*>(stbuf.data()); }
   };
+  struct Image {
+    int w = 0, h = 0;
+    std::vector<uint8_t> rgba;  // 4 bytes per pixel
+  };
 
   int w_, h_;
   std::vector<uint32_t> px_;
@@ -71,6 +75,7 @@ class Canvas {
   std::string defaultFontDir_;
   std::string loadedLatinPath_;
   std::string loadedCjkPath_;
+  std::unordered_map<std::string, Image> imageCache_;
 
   void fillSpan(int x0, int x1, int y, Color c, float cov);
   bool loadFace(Face& f, const std::string& path, int index);

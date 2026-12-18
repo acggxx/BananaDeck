@@ -29,6 +29,17 @@ class App {
   // volume keys; level is 0..1000).
   void showBrightness(int level, double now);
 
+  // Theme picker (secondary menu opened by SELECT / the footer theme button).
+  void openThemePicker();
+  void closeThemePicker() { themePickerOpen = false; }
+  void moveThemePicker(int delta);
+  int themePickerSelection() const { return themePickerSel; }
+  // Bottom-panel coordinates; returns the tapped theme index, or -1 to cancel.
+  int themePickerTap(int x, int y);
+
+  bool themePickerOpen = false;
+  int themePickerSel = 0;
+
   int page = 0;  // 0 = overview, 1 = connection / settings
   double flashUntil = 0.0;
   int lastSeenNotify = -1;
@@ -66,6 +77,7 @@ class App {
   void drawFooter(Canvas& c, const State& st);
   void paintBackground(Canvas& c);
   void drawBrightnessOsd(Canvas& c, double now);
+  void drawThemePicker(Canvas& c);
   double now_;
   double brightUntil_ = 0.0;
   int brightLevel_ = 0;

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <utility>
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
@@ -90,61 +91,83 @@ void Canvas::applyThemeFonts(const std::string& customLatin, const std::string& 
 
 bool Canvas::drawImageCover(int x, int y, int w, int h, const std::string& path, float dim) {
   if (path.empty() || w <= 0 || h <= 0) return false;
-  constexpr std::streamoff kMaxImageBytes = 16 * 1024 * 1024;
-  constexpr long long kMaxImagePixels = 16LL * 1024 * 1024;  // 4096 x 4096
-  std::ifstream in(path, std::ios::binary | std::ios::ate);
-  if (!in) return false;
-  const std::streamoff len = in.tellg();
-  if (len <= 0 || len > kMaxImageBytes) return false;
-  in.seekg(0, std::ios::beg);
-  std::vector<unsigned char> file(static_cast<size_t>(len));
-  if (!in.read(reinterpret_cast<char*>(file.data()), len)) return false;
 
-  int iw = 0, ih = 0, ch = 0;
-  if (!stbi_info_from_memory(file.data(), int(file.size()), &iw, &ih, &ch)) return false;
-  if (iw <= 0 || ih <= 0 || (long long)iw * (long long)ih > kMaxImagePixels) return false;
-  unsigned char* img = stbi_load_from_memory(file.data(), int(file.size()), &iw, &ih, &ch, 4);
-  if (!img || iw <= 0 || ih <= 0) {
-    if (img) stbi_image_free(img);
-    return false;
+  // Decode + cover-resample once per (path, size). Backgrounds and picker
+  // previews are redrawn every frame; blitting a pre-scaled buffer keeps the
+  // per-frame cost to a straight row copy.
+  const std::string key = path + "#" + std::to_string(w) + "x" + std::to_string(h);
+  auto it = imageCache_.find(key);
+  if (it == imageCache_.end()) {
+    constexpr std::streamoff kMaxImageBytes = 16 * 1024 * 1024;
+    constexpr long long kMaxImagePixels = 16LL * 1024 * 1024;  // 4096 x 4096
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) return false;
+    const std::streamoff len = in.tellg();
+    if (len <= 0 || len > kMaxImageBytes) return false;
+    in.seekg(0, std::ios::beg);
+    std::vector<unsigned char> file(static_cast<size_t>(len));
+    if (!in.read(reinterpret_cast<char*>(file.data()), len)) return false;
+
+    int iw = 0, ih = 0, ch = 0;
+    if (!stbi_info_from_memory(file.data(), int(file.size()), &iw, &ih, &ch)) return false;
+    if (iw <= 0 || ih <= 0 || (long long)iw * (long long)ih > kMaxImagePixels) return false;
+    unsigned char* img = stbi_load_from_memory(file.data(), int(file.size()), &iw, &ih, &ch, 4);
+    if (!img || iw <= 0 || ih <= 0) {
+      if (img) stbi_image_free(img);
+      return false;
+    }
+
+    const float scale = std::max(float(w) / float(iw), float(h) / float(ih));
+    const float srcW = float(w) / scale;
+    const float srcH = float(h) / scale;
+    const float srcX0 = (float(iw) - srcW) * 0.5f;
+    const float srcY0 = (float(ih) - srcH) * 0.5f;
+
+    Image scaled;
+    scaled.w = w;
+    scaled.h = h;
+    scaled.rgba.resize(size_t(w) * size_t(h) * 4);
+    for (int yy = 0; yy < h; ++yy) {
+      const float sy = srcY0 + (float(yy) + 0.5f) / scale - 0.5f;
+      const int y0 = std::clamp(int(std::floor(sy)), 0, ih - 1);
+      const int y1 = std::min(y0 + 1, ih - 1);
+      const float fy = clampf(sy - float(y0), 0.0f, 1.0f);
+      for (int xx = 0; xx < w; ++xx) {
+        const float sx = srcX0 + (float(xx) + 0.5f) / scale - 0.5f;
+        const int x0 = std::clamp(int(std::floor(sx)), 0, iw - 1);
+        const int x1 = std::min(x0 + 1, iw - 1);
+        const float fx = clampf(sx - float(x0), 0.0f, 1.0f);
+        const unsigned char* p00 = img + (size_t(y0) * size_t(iw) + size_t(x0)) * 4;
+        const unsigned char* p10 = img + (size_t(y0) * size_t(iw) + size_t(x1)) * 4;
+        const unsigned char* p01 = img + (size_t(y1) * size_t(iw) + size_t(x0)) * 4;
+        const unsigned char* p11 = img + (size_t(y1) * size_t(iw) + size_t(x1)) * 4;
+        unsigned char* out = scaled.rgba.data() + (size_t(yy) * size_t(w) + size_t(xx)) * 4;
+        for (int c = 0; c < 3; ++c) {
+          const float top = p00[c] + (p10[c] - p00[c]) * fx;
+          const float bot = p01[c] + (p11[c] - p01[c]) * fx;
+          out[c] = uint8_t(std::clamp(int(std::lround(top + (bot - top) * fy)), 0, 255));
+        }
+        out[3] = 255;
+      }
+    }
+    stbi_image_free(img);
+    it = imageCache_.emplace(key, std::move(scaled)).first;
   }
-  // Cover-crop: scale so image fills (w, h) completely without distortion.
-  const float scale = std::max(float(w) / float(iw), float(h) / float(ih));
-  const float srcW = float(w) / scale;
-  const float srcH = float(h) / scale;
-  const float srcX0 = (float(iw) - srcW) * 0.5f;
-  const float srcY0 = (float(ih) - srcH) * 0.5f;
-  const float keep = 1.0f - clampf(dim, 0.0f, 0.95f);
 
+  const Image& image = it->second;
+  const float keep = 1.0f - clampf(dim, 0.0f, 0.95f);
+  const unsigned char* rgba = image.rgba.data();
   const int cy0 = std::max(0, y), cy1 = std::min(h_, y + h);
   const int cx0 = std::max(0, x), cx1 = std::min(w_, x + w);
   for (int yy = cy0; yy < cy1; ++yy) {
-    const float sy = srcY0 + (float(yy - y) + 0.5f) / scale - 0.5f;
-    const int y0 = std::clamp(int(std::floor(sy)), 0, ih - 1);
-    const int y1 = std::min(y0 + 1, ih - 1);
-    const float fy = clampf(sy - float(y0), 0.0f, 1.0f);
+    const unsigned char* srcRow = rgba + size_t(yy - y) * size_t(w) * 4;
     uint32_t* dstRow = px_.data() + size_t(yy) * size_t(w_);
     for (int xx = cx0; xx < cx1; ++xx) {
-      const float sx = srcX0 + (float(xx - x) + 0.5f) / scale - 0.5f;
-      const int x0 = std::clamp(int(std::floor(sx)), 0, iw - 1);
-      const int x1 = std::min(x0 + 1, iw - 1);
-      const float fx = clampf(sx - float(x0), 0.0f, 1.0f);
-
-      const unsigned char* p00 = img + (size_t(y0) * size_t(iw) + size_t(x0)) * 4;
-      const unsigned char* p10 = img + (size_t(y0) * size_t(iw) + size_t(x1)) * 4;
-      const unsigned char* p01 = img + (size_t(y1) * size_t(iw) + size_t(x0)) * 4;
-      const unsigned char* p11 = img + (size_t(y1) * size_t(iw) + size_t(x1)) * 4;
-
-      auto bilerp = [&](int c) {
-        const float top = p00[c] + (p10[c] - p00[c]) * fx;
-        const float bot = p01[c] + (p11[c] - p01[c]) * fx;
-        return uint8_t(std::clamp(int(std::lround((top + (bot - top) * fy) * keep)), 0, 255));
-      };
-      const uint8_t r = bilerp(0), g = bilerp(1), b = bilerp(2);
-      dstRow[xx] = 0xFF000000u | (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(b);
+      const unsigned char* p = srcRow + size_t(xx - x) * 4;
+      const uint32_t r = uint32_t(p[0] * keep), g = uint32_t(p[1] * keep), b = uint32_t(p[2] * keep);
+      dstRow[xx] = 0xFF000000u | (r << 16) | (g << 8) | b;
     }
   }
-  stbi_image_free(img);
   return true;
 }
 

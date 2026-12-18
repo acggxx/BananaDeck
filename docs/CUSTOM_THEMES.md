@@ -38,6 +38,7 @@ BananaDeck 支持在掌机 `/data/BananaDeck/themes/` 目录下加载外部自�
 ```text
 /data/BananaDeck/themes/my-theme/
 ├── theme.json
+├── preview.png       # 可选：主题选择菜单里显示的预览图（建议 16:9 或裁剪居中）
 ├── bg_top.png        # 可选
 ├── bg_bottom.png     # 可选
 └── fonts/            # 可选
@@ -45,7 +46,7 @@ BananaDeck 支持在掌机 `/data/BananaDeck/themes/` 目录下加载外部自�
 
 > 仓库 `themes/` 根目录下的索引文件 `registry.json` 会被程序跳过，不会当作主题加载；单文件主题需要显式写出 `id` 且与文件名一致。
 
-重启 BananaDeck 后，按 `SELECT` 键或点击下屏底部「主题」按钮即可切换到你的主题（自动保存到 `/data/BananaDeck/theme.txt`，重启后恢复）。`theme.txt` 中保存的是主题 `id`，内置主题为 `pink` / `blue` / `black`，自定义主题为其 `id`。
+重启 BananaDeck 后，按 `SELECT` 键或点击下屏底部「主题」按钮会打开**主题选择菜单**，里面按主题名和预览图列出所有已加载主题；用方向键或再次按 `SELECT` 预览，`A` 确认、`B` 取消，也可直接触摸卡片选中。确认后自动保存到 `/data/BananaDeck/theme.txt`，重启后恢复。`theme.txt` 中保存的是主题 `id`，内置主题为 `pink` / `blue` / `black` / `cyber-green`，自定义主题为其 `id`。
 
 ---
 
@@ -57,6 +58,7 @@ BananaDeck 支持在掌机 `/data/BananaDeck/themes/` 目录下加载外部自�
 - `version`: 语义化版本号（如 `"1.0.0"`），更新主题时递增
 - `min_app_version`: 最低应用版本，`X.Y.Z` 语义化版本格式（当前应用版本为 `1.0.1`，自定义主题至少填 `1.0.1`）
 - `name`: `{ "zh": "中文名", "en": "English Name" }`
+- `preview`: 可选，主题选择菜单里的预览图相对路径（默认 `preview.png`，必须位于主题目录内）；找不到时菜单会用主题配色生成一张示意预览
 - `base`: 继承的内置主题（`"pink"` / `"blue"` / `"black"`），未填写的颜色会自动继承
 
 ### 3.2 颜色（`colors`）

@@ -122,12 +122,15 @@ int main(int argc, char** argv) {
   std::string themeName = "pink";
   std::string themesDir = "";
   std::string langOpt = "";
-  for (int i = 1; i + 1 < argc; ++i) {
-    if (std::string(argv[i]) == "--fonts") fonts = argv[++i];
-    else if (std::string(argv[i]) == "--out") out = argv[++i];
-    else if (std::string(argv[i]) == "--theme") themeName = argv[++i];
-    else if (std::string(argv[i]) == "--themes-dir") themesDir = argv[++i];
-    else if (std::string(argv[i]) == "--lang") langOpt = argv[++i];
+  bool picker = false;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--theme-picker") picker = true;
+    else if (arg == "--fonts" && i + 1 < argc) fonts = argv[++i];
+    else if (arg == "--out" && i + 1 < argc) out = argv[++i];
+    else if (arg == "--theme" && i + 1 < argc) themeName = argv[++i];
+    else if (arg == "--themes-dir" && i + 1 < argc) themesDir = argv[++i];
+    else if (arg == "--lang" && i + 1 < argc) langOpt = argv[++i];
   }
   // Language: --lang > BANANADECK_LANG / LANG env > Windows UI language.
   {
@@ -208,6 +211,14 @@ int main(int argc, char** argv) {
     app2.draw(c, s2, dt, now, epochNow);
     save("connect.bmp", 768, 768);
     save("top-offline.bmp", 0, 768);
+  }
+
+  // Theme picker overlay with theme names and preview images.
+  if (picker) {
+    App appp = app;
+    appp.openThemePicker();
+    appp.draw(c, st, dt, now, epochNow);
+    save("theme-picker.bmp", 768, 768);
   }
   if (!wroteOk) return 1;
   std::printf("wrote %s/top.bmp bottom.bmp preview.bmp connect.bmp settings.bmp top-offline.bmp\n", out.c_str());

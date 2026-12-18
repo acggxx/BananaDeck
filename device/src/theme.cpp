@@ -213,6 +213,14 @@ bool parseThemeJson(const std::string& jsonPath, const std::string& baseDir, The
   if (def.nameZh.empty()) def.nameZh = id;
   if (def.nameEn.empty()) def.nameEn = def.nameZh;
 
+  // Optional picker preview. A theme can override the file name; missing
+  // previews fall back to a generated color mock in the picker.
+  {
+    const std::string rel = root.strOf("preview", "preview.png");
+    const std::string candidate = safeAssetPath(baseDir, rel);
+    if (!candidate.empty() && pathExists(candidate)) def.previewPath = candidate;
+  }
+
   // Colors
   if (const JVal* cols = root.get("colors"); cols && cols->type == JVal::OBJ) {
     bool colorsOk = true;

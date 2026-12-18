@@ -77,6 +77,7 @@ struct ThemeDef {
   std::string nameEn;
   std::string author;
   std::string description;
+  std::string previewPath;  // optional <theme>/preview.png used by the theme picker
   bool builtin = false;
 
   ThemeColors colors;

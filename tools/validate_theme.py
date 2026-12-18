@@ -108,6 +108,9 @@ def validate_theme(theme_dir: Path) -> tuple[list[str], dict | None]:
     elif not isinstance(name, str) or not name.strip():
         errors.append(f"{tj}: missing 'name'")
 
+    if "preview" in data and not rel_asset_ok(theme_dir, data["preview"]):
+        errors.append(f"{tj}: 'preview' must be an existing relative image in the theme pack")
+
     colors = data.get("colors", {})
     if isinstance(colors, dict):
         for k, v in colors.items():
