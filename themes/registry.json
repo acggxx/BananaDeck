@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-18T02:37:28Z",
+  "themes": [
+    {
+      "id": "cyber-green",
+      "version": "1.0.0",
+      "name": {
+        "zh": "赛博绿",
+        "en": "Cyber Green"
+      },
+      "author": "BananaDeck",
+      "description": "深黑渐变底色 + 圆角霓虹绿描边 + 进度条样式仪表卡",
+      "min_app_version": "1.1.0",
+      "path": "themes/cyber-green",
+      "theme_json_sha256": "2bd7005eb3794646030967598943b38c80363fbd928350a28496c82e4f6174a5",
+      "preview": "themes/cyber-green/preview.png"
+    },
+    {
+      "id": "minimal-clock",
+      "version": "1.0.0",
+      "name": {
+        "zh": "极简时钟",
+        "en": "Minimal"
+      },
+      "author": "BananaDeck",
+      "description": "上屏居中大时钟 + 下屏 2x2 无独显精简布局，柔和北欧深灰配色",
+      "min_app_version": "1.1.0",
+      "path": "themes/minimal-clock",
+      "theme_json_sha256": "37271678e5ada003cc39119077d321ebcb36ba0ca799410477554fc6b891b14b",
+      "preview": "themes/minimal-clock/preview.png"
+    }
+  ]
+}

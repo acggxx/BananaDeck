@@ -7,6 +7,7 @@
 
 #include "canvas.h"
 #include "model.h"
+#include "theme.h"
 
 namespace bd {
 
@@ -43,6 +44,14 @@ class App {
   void drawGaugeCard(Canvas& c, int x, int y, int w, int h, int kind, const std::string& title,
                      const std::string& sub, Color accent, bool hasPct, double pct,
                      const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
+  void drawBarCard(Canvas& c, int x, int y, int w, int h, int kind, const std::string& title,
+                   const std::string& sub, Color accent, bool hasPct, double pct,
+                   const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
+  void drawCpuWidget(Canvas& c, const State& st, int x, int y, int w, int h, const std::string& style);
+  void drawMemWidget(Canvas& c, const State& st, int x, int y, int w, int h, const std::string& style);
+  void drawGpuWidget(Canvas& c, const State& st, int x, int y, int w, int h, const std::string& style);
+  void drawNetWidget(Canvas& c, const State& st, int x, int y, int w, int h);
+  void drawSysWidget(Canvas& c, const State& st, int x, int y, int w, int h);
   void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist, Color color);
   void drawIcon(Canvas& c, int kind, int cx, int cy, Color color);
   void drawFooter(Canvas& c, const State& st);

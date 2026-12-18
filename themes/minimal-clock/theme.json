@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "minimal-clock",
+  "version": "1.0.0",
+  "name": {
+    "zh": "极简时钟",
+    "en": "Minimal"
+  },
+  "author": "BananaDeck",
+  "description": "上屏居中大时钟 + 下屏 2x2 无独显精简布局，柔和北欧深灰配色",
+  "min_app_version": "1.1.0",
+  "base": "blue",
+  "colors": {
+    "bg": "#1B2028",
+    "bg_top": "#1B2028",
+    "bg_bot": "#232A35",
+    "surface": "#252C37",
+    "surface2": "#2E3745",
+    "surface3": "#3B4657",
+    "accent": "#88C0D0",
+    "accent_soft": "#2A3E48",
+    "text": "#ECEFF4",
+    "text_dim": "#C5CEDB",
+    "text_faint": "#8C98AA",
+    "line": "#3B4657",
+    "border": "#4C566A",
+    "shadow": "#12161C",
+    "ok": "#A3BE8C",
+    "blue": "#81A1C1",
+    "warn": "#EBCB8B",
+    "err": "#BF616A",
+    "on_accent": "#1B2028"
+  },
+  "style": {
+    "radius": 12,
+    "border_width": 2,
+    "shadow_offset": 3,
+    "shadow_enabled": true,
+    "accent_bar_height": 4
+  },
+  "background": {
+    "type": "gradient"
+  },
+  "layout": {
+    "top": {
+      "preset": "clock_center"
+    },
+    "bottom": {
+      "preset": "no_gpu"
+    }
+  }
+}

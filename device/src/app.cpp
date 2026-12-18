@@ -91,17 +91,49 @@ std::string notifyBadgeGlyph(const std::string& app) {
   return isEn() ? "N" : "通";
 }
 
-// Square panel: hard offset shadow, 2px border, flat fill. No rounded corners.
+// Theme-aware panel: respects theme::STYLE (radius, borderWidth, shadowOffset, shadowEnabled).
 void hardBox(Canvas& c, int x, int y, int w, int h, Color fill, Color border,
              bool shadow = true, int sh = 4) {
-  if (shadow) c.fillRect(x + sh, y + sh, w, h, theme::SHADOW);
-  c.fillRect(x, y, w, h, border);
-  c.fillRect(x + 2, y + 2, w - 4, h - 4, fill);
+  const int r = theme::STYLE.radius;
+  const int bw = theme::STYLE.borderWidth;
+  int effSh = (shadow && theme::STYLE.shadowEnabled)
+                  ? (sh >= 4 ? theme::STYLE.shadowOffset : std::max(0, theme::STYLE.shadowOffset - 1))
+                  : 0;
+  if (r <= 0) {
+    if (effSh > 0) c.fillRect(x + effSh, y + effSh, w, h, theme::SHADOW);
+    if (bw > 0) {
+      c.fillRect(x, y, w, h, border);
+      c.fillRect(x + bw, y + bw, w - bw * 2, h - bw * 2, fill);
+    } else {
+      c.fillRect(x, y, w, h, fill);
+    }
+  } else {
+    if (effSh > 0) c.roundRect(x + effSh, y + effSh, w, h, r, theme::SHADOW);
+    c.roundRectBorder(x, y, w, h, r, bw, border, fill);
+  }
 }
 
 void insetBox(Canvas& c, int x, int y, int w, int h, Color fill, Color border) {
-  c.fillRect(x, y, w, h, border);
-  c.fillRect(x + 2, y + 2, w - 4, h - 4, fill);
+  const int r = std::min(theme::STYLE.radius / 2, 6);
+  const int bw = theme::STYLE.borderWidth;
+  if (r <= 0) {
+    if (bw > 0) {
+      c.fillRect(x, y, w, h, border);
+      c.fillRect(x + bw, y + bw, w - bw * 2, h - bw * 2, fill);
+    } else {
+      c.fillRect(x, y, w, h, fill);
+    }
+  } else {
+    c.roundRectBorder(x, y, w, h, r, bw, border, fill);
+  }
+}
+
+void drawAccentBar(Canvas& c, int x, int y, int w, Color col) {
+  int ah = theme::STYLE.accentBarHeight;
+  if (ah <= 0) return;
+  int bw = theme::STYLE.borderWidth;
+  int inset = bw + std::min(theme::STYLE.radius / 2, 8);
+  if (w > inset * 2) c.fillRect(x + inset, y + bw, w - inset * 2, ah, col);
 }
 
 int textCenter(Canvas& c, int face, int size, int x, int y, int w, int h, Color col,
@@ -371,7 +403,7 @@ void App::drawGaugeCard(Canvas& c, int x, int y, int w, int h, int kind, const s
                         const std::string& chip, bool chipOk,
                         const std::vector<std::pair<std::string, std::string>>& rows) {
   hardBox(c, x, y, w, h, theme::SURFACE, theme::BORDER, true, 4);
-  c.fillRect(x + 2, y + 2, w - 4, 5, accent);
+  drawAccentBar(c, x, y, w, accent);
   drawCardHeader(c, x, y, w, kind, title, sub, accent, chip, chipOk);
 
   int cx = x + 74, cy = y + 184, r = 48;
@@ -411,6 +443,49 @@ void App::drawGaugeCard(Canvas& c, int x, int y, int w, int h, int kind, const s
     int vsize = 26;
     while (vsize > 18 && c.textWidth(vf, vsize, rows[i].second) > colW) --vsize;
     c.textEllipsis(vf, vsize, colX, ry + 23, colW, theme::TEXT, rows[i].second, 0);
+  }
+}
+
+void App::drawBarCard(Canvas& c, int x, int y, int w, int h, int kind, const std::string& title,
+                      const std::string& sub, Color accent, bool hasPct, double pct,
+                      const std::string& chip, bool chipOk,
+                      const std::vector<std::pair<std::string, std::string>>& rows) {
+  hardBox(c, x, y, w, h, theme::SURFACE, theme::BORDER, true, 4);
+  drawAccentBar(c, x, y, w, accent);
+  drawCardHeader(c, x, y, w, kind, title, sub, accent, chip, chipOk);
+
+  std::string num = hasPct ? (std::to_string(pctInt(true, pct)) + "%") : "--%";
+  c.text(FONT_LATIN, 48, x + 20, y + 86, theme::TEXT, num);
+
+  int bx = x + 20, by = y + 148, bw = w - 40, bh = 18;
+  int br = std::min(theme::STYLE.radius / 2, 8);
+  if (br > 0) {
+    c.roundRect(bx, by, bw, bh, br, theme::SURFACE3);
+    if (hasPct) {
+      int fw = int(std::lround(double(bw) * std::clamp(pct, 0.0, 100.0) / 100.0));
+      if (fw > 4) c.roundRect(bx, by, fw, bh, br, accent);
+    }
+  } else {
+    c.fillRect(bx, by, bw, bh, theme::SURFACE3);
+    if (hasPct) {
+      int fw = int(std::lround(double(bw) * std::clamp(pct, 0.0, 100.0) / 100.0));
+      if (fw > 0) c.fillRect(bx, by, fw, bh, accent);
+    }
+  }
+
+  int n = std::min(int(rows.size()), 3);
+  if (n > 0) {
+    int colW = (w - 40) / n;
+    int ry = y + 188;
+    for (int i = 0; i < n; ++i) {
+      int cx = x + 20 + i * colW;
+      int lf = faceFor(rows[size_t(i)].first);
+      c.textEllipsis(lf, 20, cx, ry, colW - 8, theme::TEXT_FAINT, rows[size_t(i)].first, 0);
+      int vf = faceFor(rows[size_t(i)].second);
+      int vsize = 24;
+      while (vsize > 16 && c.textWidth(vf, vsize, rows[size_t(i)].second) > colW - 8) --vsize;
+      c.textEllipsis(vf, vsize, cx, ry + 26, colW - 8, theme::TEXT, rows[size_t(i)].second, 0);
+    }
   }
 }
 
@@ -502,6 +577,59 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
   }
 
   c.fillRect(MARGIN, 90, RIGHT - MARGIN, 2, theme::LINE);
+
+  // ---- clock_center top layout preset --------------------------------------
+  if (theme::LAYOUT.topPreset == "clock_center") {
+    char hm[16], ss[8];
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", dt.hour, dt.min);
+    std::snprintf(ss, sizeof(ss), "%02d", dt.sec);
+    int size = 240;
+    int tw = c.textWidth(FONT_LATIN, size, hm);
+    int sw = c.textWidth(FONT_LATIN, 64, ss);
+    int totalW = tw + 18 + sw;
+    int tx = (1024 - totalW) / 2;
+    int ty = 158;
+    if (theme::LAYOUT.topShowClock) {
+      c.text(FONT_LATIN, size, tx, ty, theme::TEXT, hm);
+      c.text(FONT_LATIN, 64, tx + tw + 18, ty + 160, theme::ACCENT, ss);
+      std::string date = dateText(dt);
+      int df = faceFor(date);
+      int dw = c.textWidth(df, 44, date);
+      c.text(df, 44, (1024 - dw) / 2, 430, theme::TEXT_DIM, date);
+    }
+    if (theme::LAYOUT.topShowMessages && !st.notifies.empty()) {
+      const Notify& n = st.notifies.front();
+      int bx = 112, by = 524, bw = 800, bh = 148;
+      Color ac = notifyAppColor(n.app);
+      bool flash = now < flashUntil;
+      hardBox(c, bx, by, bw, bh, theme::SURFACE, flash ? theme::ACCENT : theme::BORDER, true, 4);
+      drawAccentBar(c, bx, by, bw, ac);
+      int ax = bx + 20, ay = by + 24, asz = 48;
+      insetBox(c, ax, ay, asz, asz, ac, theme::BORDER);
+      std::string glyph = notifyBadgeGlyph(n.app);
+      textCenter(c, faceFor(glyph), 26, ax + 2, ay + 2, asz - 4, asz - 4, rgb(0xFFFFFF), glyph);
+      std::string hdr = notifyAppName(n.app) + " · " + n.title;
+      c.textEllipsis(faceFor(hdr), 28, ax + asz + 16, by + 26, bw - asz - 150, theme::TEXT, hdr, 0);
+      std::string ago = timeAgo(n.ts, epochNow);
+      int aw = c.textWidth(faceFor(ago), 20, ago);
+      c.text(faceFor(ago), 20, bx + bw - 20 - aw, by + 32, theme::TEXT_FAINT, ago);
+      if (!n.body.empty()) {
+        c.paragraph(faceFor(n.body), 24, ax + asz + 16, by + 76, bw - asz - 52, 30, theme::TEXT_DIM, n.body, 2);
+      }
+      int hw = keyHintWidth(c, "Y", T("清除消息", "Clear"));
+      drawKeyHint(c, RIGHT - hw, 720, "Y", T("清除消息", "Clear"), theme::TEXT, theme::TEXT_DIM);
+    } else if (theme::LAYOUT.topShowStatus) {
+      int bx = 192, by = 548, bw = 640, bh = 88;
+      hardBox(c, bx, by, bw, bh, theme::SURFACE, theme::BORDER, true, 4);
+      drawAccentBar(c, bx, by, bw, st.connected ? theme::OK : theme::ACCENT);
+      std::string msg = st.connected
+                            ? (T("已连接 · ", "Connected · ") +
+                               (st.pc_name.empty() ? std::string("PC") : st.pc_name) + " · " + fmtUptime(st.uptime))
+                            : T("正在寻找电脑… 按 A 查看连接说明", "Looking for PC… Press A for help");
+      textCenter(c, faceFor(msg), 24, bx + 16, by + 8, bw - 32, bh - 12, theme::TEXT_DIM, msg);
+    }
+    return;
+  }
 
   // ---- left column: clock + status panel -----------------------------------
   drawSectionLabel(c, MARGIN, 108, T("本地时间", "Local time"), 24);
@@ -628,122 +756,163 @@ void App::drawTop(Canvas& c, const State& st, const DateTime& dt, double now, do
   }
 }
 
-void App::drawOverview(Canvas& c, const State& st, double epochNow) {
-  const int top = BY + 98;
-  const int cw = 304, ch = 312;
-  const int xs[3] = {40, 360, 680};
-  (void)epochNow;
-
-  // CPU
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    rows.push_back({T("温度", "Temp"), tempText(st.has_cpu_temp, st.cpu_temp)});
-    if (st.has_cpu_freq) {
-      char buf[32];
-      std::snprintf(buf, sizeof(buf), "%.2f GHz", st.cpu_freq);
-      rows.push_back({T("频率", "Clock"), buf});
-    } else {
-      rows.push_back({T("频率", "Clock"), "--"});
-    }
-    rows.push_back({T("核心", "Cores"),
-                    st.cores.empty() ? std::string("--")
-                                     : (std::to_string(st.cores.size()) + T(" 核", " cores"))});
-    std::string chip = tempText(st.has_cpu_temp, st.cpu_temp);
-    bool chipOk = !(st.has_cpu_temp && st.cpu_temp >= 80.0);
-    drawGaugeCard(c, xs[0], top, cw, ch, ICON_CHIP, "CPU", T("处理器", "Processor"), theme::ACCENT,
+void App::drawCpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  rows.push_back({T("温度", "Temp"), tempText(st.has_cpu_temp, st.cpu_temp)});
+  if (st.has_cpu_freq) {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%.2f GHz", st.cpu_freq);
+    rows.push_back({T("频率", "Clock"), buf});
+  } else {
+    rows.push_back({T("频率", "Clock"), "--"});
+  }
+  rows.push_back({T("核心", "Cores"),
+                  st.cores.empty() ? std::string("--")
+                                   : (std::to_string(st.cores.size()) + T(" 核", " cores"))});
+  std::string chip = tempText(st.has_cpu_temp, st.cpu_temp);
+  bool chipOk = !(st.has_cpu_temp && st.cpu_temp >= 80.0);
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ICON_CHIP, "CPU", T("处理器", "Processor"), theme::ACCENT,
+                st.has_cpu_pct, st.cpu_pct, chip, chipOk, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ICON_CHIP, "CPU", T("处理器", "Processor"), theme::ACCENT,
                   st.has_cpu_pct, st.cpu_pct, chip, chipOk, rows);
+}
+
+void App::drawMemWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  if (st.has_mem) {
+    rows.push_back({T("已用", "Used"), fmtBytes(st.mem_used)});
+    rows.push_back({T("可用", "Free"), fmtBytes(st.mem_total > st.mem_used ? st.mem_total - st.mem_used : 0)});
+    rows.push_back({T("总量", "Total"), fmtBytes(st.mem_total)});
+  } else {
+    rows.push_back({T("已用", "Used"), "--"});
+    rows.push_back({T("可用", "Free"), "--"});
+    rows.push_back({T("总量", "Total"), "--"});
   }
-  // Memory
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    if (st.has_mem) {
-      rows.push_back({T("已用", "Used"), fmtBytes(st.mem_used)});
-      rows.push_back({T("可用", "Free"), fmtBytes(st.mem_total > st.mem_used ? st.mem_total - st.mem_used : 0)});
-      rows.push_back({T("总量", "Total"), fmtBytes(st.mem_total)});
-    } else {
-      rows.push_back({T("已用", "Used"), "--"});
-      rows.push_back({T("可用", "Free"), "--"});
-      rows.push_back({T("总量", "Total"), "--"});
-    }
-    std::string chip = st.has_mem ? fmtBytes(st.mem_total) : "--";
-    drawGaugeCard(c, xs[1], top, cw, ch, ICON_MEM, T("内存", "RAM"), "RAM", theme::BLUE,
+  std::string chip = st.has_mem ? fmtBytes(st.mem_total) : "--";
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ICON_MEM, T("内存", "RAM"), "RAM", theme::BLUE,
+                st.has_mem, st.mem_pct, chip, st.has_mem, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ICON_MEM, T("内存", "RAM"), "RAM", theme::BLUE,
                   st.has_mem, st.mem_pct, chip, st.has_mem, rows);
-  }
-  // GPU
-  {
-    std::vector<std::pair<std::string, std::string>> rows;
-    rows.push_back({T("温度", "Temp"), tempText(st.has_gpu_temp, st.gpu_temp)});
-    rows.push_back({T("显存", "VRAM"), st.has_gpu_mem ? fmtBytes(st.gpu_used) : "--"});
-    rows.push_back({T("总量", "Total"), st.gpu_total ? fmtBytes(st.gpu_total) : "--"});
-    std::string chip = tempText(st.has_gpu_temp, st.gpu_temp);
-    bool chipOk = !(st.has_gpu_temp && st.gpu_temp >= 83.0);
-    std::string sub = st.gpu_name.empty() ? T("显卡", "Graphics") : st.gpu_name;
-    const std::string pre = "NVIDIA GeForce ";
-    if (sub.rfind(pre, 0) == 0) sub = sub.substr(pre.size());
-    drawGaugeCard(c, xs[2], top, cw, ch, ICON_GPU, "GPU", sub, theme::OK,
+}
+
+void App::drawGpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                        const std::string& style) {
+  std::vector<std::pair<std::string, std::string>> rows;
+  rows.push_back({T("温度", "Temp"), tempText(st.has_gpu_temp, st.gpu_temp)});
+  rows.push_back({T("显存", "VRAM"), st.has_gpu_mem ? fmtBytes(st.gpu_used) : "--"});
+  rows.push_back({T("总量", "Total"), st.gpu_total ? fmtBytes(st.gpu_total) : "--"});
+  std::string chip = tempText(st.has_gpu_temp, st.gpu_temp);
+  bool chipOk = !(st.has_gpu_temp && st.gpu_temp >= 83.0);
+  std::string sub = st.gpu_name.empty() ? T("显卡", "Graphics") : st.gpu_name;
+  const std::string pre = "NVIDIA GeForce ";
+  if (sub.rfind(pre, 0) == 0) sub = sub.substr(pre.size());
+  if (style == "bar")
+    drawBarCard(c, x, y, w, h, ICON_GPU, "GPU", sub, theme::OK,
+                st.has_gpu_pct, st.gpu_pct, chip, chipOk, rows);
+  else
+    drawGaugeCard(c, x, y, w, h, ICON_GPU, "GPU", sub, theme::OK,
                   st.has_gpu_pct, st.gpu_pct, chip, chipOk, rows);
+}
+
+void App::drawNetWidget(Canvas& c, const State& st, int x, int y, int w, int h) {
+  hardBox(c, x, y, w, h, theme::SURFACE, theme::BORDER, true, 4);
+  drawAccentBar(c, x, y, w, theme::BLUE);
+  drawCardHeader(c, x, y, w, ICON_NET, T("网络", "Network"), T("实时流量", "Live traffic"),
+                 theme::BLUE, T("60 秒", "60 sec"), true);
+  int lx = x + 22;
+  c.fillRect(lx, y + 100, 14, 14, theme::BLUE);
+  std::string d = T("下载", "Down");
+  c.text(faceFor(d), 20, lx + 22, y + 92, theme::TEXT_FAINT, d);
+  std::string dv = st.has_net ? fmtSpeed(st.net_down) : "--";
+  int halfW = std::max(100, (w - 44) / 2 - 8);
+  int dsz = 34;
+  while (dsz > 22 && c.textWidth(FONT_LATIN, dsz, dv) > halfW) --dsz;
+  c.text(FONT_LATIN, dsz, lx, y + 120, theme::TEXT, dv);
+
+  int ux = x + w / 2 + 12;
+  c.fillRect(ux, y + 100, 14, 14, theme::WARN);
+  std::string u = T("上传", "Up");
+  c.text(faceFor(u), 20, ux + 22, y + 92, theme::TEXT_FAINT, u);
+  std::string uv = st.has_net ? fmtSpeed(st.net_up) : "--";
+  int usz = 34;
+  while (usz > 22 && c.textWidth(FONT_LATIN, usz, uv) > halfW) --usz;
+  c.text(FONT_LATIN, usz, ux, y + 120, theme::TEXT, uv);
+
+  c.fillRect(lx, y + h - 58, w - 44, 1, theme::LINE);
+  drawSpark(c, lx, y + h - 50, w - 44, 42, downHist, theme::BLUE);
+  drawSpark(c, lx, y + h - 50, w - 44, 42, upHist, theme::WARN);
+}
+
+void App::drawSysWidget(Canvas& c, const State& st, int x, int y, int w, int h) {
+  hardBox(c, x, y, w, h, theme::SURFACE, theme::BORDER, true, 4);
+  drawAccentBar(c, x, y, w, theme::ACCENT);
+  std::string chip = st.sys_os.empty() ? "--" : st.sys_os;
+  drawCardHeader(c, x, y, w, ICON_SYS, T("系统", "System"), T("电脑环境", "PC environment"),
+                 theme::ACCENT, chip, true);
+  auto row = [&](int idx, const std::string& label, const std::string& value, bool ellipsis) {
+    int yy = y + 80 + idx * 41;
+    int lf = faceFor(label);
+    int lsz = 20;
+    while (lsz > 16 && c.textWidth(lf, lsz, label) > 106) --lsz;
+    c.text(lf, lsz, x + 16, yy + 2, theme::TEXT_FAINT, label);
+    if (ellipsis)
+      c.textEllipsis(faceFor(value), 24, x + 132, yy, std::max(40, w - 132 - 14), theme::TEXT, value, 0);
+    else
+      c.text(faceFor(value), 24, x + 132, yy, theme::TEXT, value);
+  };
+  row(0, T("当前前台", "Foreground"), st.sys_fg.empty() ? "--" : st.sys_fg, true);
+  row(1, T("运行时间", "Uptime"), st.uptime ? fmtUptime(st.uptime) : "--", false);
+  row(2, T("操作系统", "System"), st.sys_os.empty() ? "--" : st.sys_os, true);
+  std::string batt = "--";
+  if (st.has_batt) {
+    batt = std::to_string(st.batt_pct) + "% · " +
+           (st.batt_full ? T("已充满", "Full") : (st.batt_charging ? T("充电中", "Charging") : T("放电中", "On battery")));
   }
+  row(3, T("掌机电量", "Battery"), batt, false);
+}
 
-  // row 2: network + system (464 + 16 + 464 = 944)
-  const int ry = BY + 422, rh = 252;
-  // Network card
-  {
-    int x = 40, w = 464;
-    hardBox(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true, 4);
-    c.fillRect(x + 2, ry + 2, w - 4, 5, theme::BLUE);
-    drawCardHeader(c, x, ry, w, ICON_NET, T("网络", "Network"), T("实时流量", "Live traffic"),
-                   theme::BLUE, T("60 秒", "60 sec"), true);
-    int lx = x + 22;
-    c.fillRect(lx, ry + 100, 14, 14, theme::BLUE);
-    std::string d = T("下载", "Down");
-    c.text(faceFor(d), 20, lx + 22, ry + 92, theme::TEXT_FAINT, d);
-    std::string dv = st.has_net ? fmtSpeed(st.net_down) : "--";
-    int dsz = 34;
-    while (dsz > 24 && c.textWidth(FONT_LATIN, dsz, dv) > 208) --dsz;
-    c.text(FONT_LATIN, dsz, lx, ry + 120, theme::TEXT, dv);
-
-    int ux = x + 244;
-    c.fillRect(ux, ry + 100, 14, 14, theme::WARN);
-    std::string u = T("上传", "Up");
-    c.text(faceFor(u), 20, ux + 22, ry + 92, theme::TEXT_FAINT, u);
-    std::string uv = st.has_net ? fmtSpeed(st.net_up) : "--";
-    int usz = 34;
-    while (usz > 24 && c.textWidth(FONT_LATIN, usz, uv) > 208) --usz;
-    c.text(FONT_LATIN, usz, ux, ry + 120, theme::TEXT, uv);
-
-    c.fillRect(lx, ry + rh - 58, w - 44, 1, theme::LINE);
-    drawSpark(c, lx, ry + rh - 50, w - 44, 42, downHist, theme::BLUE);
-    drawSpark(c, lx, ry + rh - 50, w - 44, 42, upHist, theme::WARN);
-  }
-  // System card
-  {
-    int x = 520, w = 464;
-    hardBox(c, x, ry, w, rh, theme::SURFACE, theme::BORDER, true, 4);
-    c.fillRect(x + 2, ry + 2, w - 4, 5, theme::ACCENT);
-    std::string chip = st.sys_os.empty() ? "--" : st.sys_os;
-    drawCardHeader(c, x, ry, w, ICON_SYS, T("系统", "System"), T("电脑环境", "PC environment"),
-                   theme::ACCENT, chip, true);
-    auto row = [&](int idx, const std::string& label, const std::string& value, bool ellipsis) {
-      int yy = ry + 80 + idx * 41;
-      int lf = faceFor(label);
-      int lsz = 20;
-      while (lsz > 16 && c.textWidth(lf, lsz, label) > 106) --lsz;
-      c.text(lf, lsz, x + 16, yy + 2, theme::TEXT_FAINT, label);
-      if (ellipsis)
-        c.textEllipsis(faceFor(value), 24, x + 132, yy, w - 132 - 14, theme::TEXT, value, 0);
-      else
-        c.text(faceFor(value), 24, x + 132, yy, theme::TEXT, value);
-    };
-    row(0, T("当前前台", "Foreground"), st.sys_fg.empty() ? "--" : st.sys_fg, true);
-    row(1, T("运行时间", "Uptime"), st.uptime ? fmtUptime(st.uptime) : "--", false);
-    row(2, T("操作系统", "System"), st.sys_os.empty() ? "--" : st.sys_os, true);
-    std::string batt = "--";
-    if (st.has_batt) {
-      batt = std::to_string(st.batt_pct) + "% · " +
-             (st.batt_full ? T("已充满", "Full") : (st.batt_charging ? T("充电中", "Charging") : T("放电中", "On battery")));
+void App::drawOverview(Canvas& c, const State& st, double epochNow) {
+  (void)epochNow;
+  auto drawList = [&](const std::vector<WidgetSpec>& list) {
+    for (const auto& ws : list) {
+      if (!ws.visible || ws.w <= 0 || ws.h <= 0) continue;
+      int wy = BY + ws.y;
+      if (ws.type == "cpu") drawCpuWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "mem") drawMemWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "gpu") drawGpuWidget(c, st, ws.x, wy, ws.w, ws.h, ws.style);
+      else if (ws.type == "net") drawNetWidget(c, st, ws.x, wy, ws.w, ws.h);
+      else if (ws.type == "sys") drawSysWidget(c, st, ws.x, wy, ws.w, ws.h);
     }
-    row(3, T("掌机电量", "Battery"), batt, false);
+  };
+
+  if (!theme::LAYOUT.bottomWidgets.empty()) {
+    drawList(theme::LAYOUT.bottomWidgets);
+    return;
   }
+
+  if (theme::LAYOUT.bottomPreset == "no_gpu") {
+    std::vector<WidgetSpec> noGpu = {
+        {"cpu", "gauge", true, 40,  98,  464, 312},
+        {"mem", "gauge", true, 520, 98,  464, 312},
+        {"net", "spark", true, 40,  422, 464, 252},
+        {"sys", "list",  true, 520, 422, 464, 252},
+    };
+    drawList(noGpu);
+    return;
+  }
+
+  // Default 3+2 pixel-grid layout
+  drawCpuWidget(c, st, 40,  BY + 98,  304, 312, "gauge");
+  drawMemWidget(c, st, 360, BY + 98,  304, 312, "gauge");
+  drawGpuWidget(c, st, 680, BY + 98,  304, 312, "gauge");
+  drawNetWidget(c, st, 40,  BY + 422, 464, 252);
+  drawSysWidget(c, st, 520, BY + 422, 464, 252);
 }
 
 void App::drawRadar(Canvas& c, int cx, int cy, double now, Color accent) {
@@ -979,6 +1148,15 @@ void App::drawBottom(Canvas& c, const State& st, double now, double epochNow) {
 
 void App::paintBackground(Canvas& c) {
   c.clear(theme::BG);
+  if (theme::BG_CFG.type == "gradient") {
+    c.gradientV(0, 0, 1024, 768, theme::BG_TOP, theme::BG_BOT);
+    c.gradientV(0, 768, 1024, 768, theme::BG_TOP, theme::BG_BOT);
+  } else if (theme::BG_CFG.type == "image") {
+    const std::string& topImg = theme::BG_CFG.topImage;
+    const std::string& botImg = theme::BG_CFG.bottomImage.empty() ? topImg : theme::BG_CFG.bottomImage;
+    if (!topImg.empty()) c.drawImageCover(0, 0, 1024, 768, topImg, theme::BG_CFG.dim);
+    if (!botImg.empty()) c.drawImageCover(0, 768, 1024, 768, botImg, theme::BG_CFG.dim);
+  }
 }
 
 void App::showBrightness(int level, double now) {

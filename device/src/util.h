@@ -50,58 +50,6 @@ inline Color DISCORD = rgb(0x5865F2);
 inline Color ON_ACCENT = rgb(0xFFF9F7);
 
 inline int current = 0;
-inline const char* const NAMES[3] = {"pink", "blue", "black"};
-
-inline void applyTheme(int id) {
-  id = ((id % 3) + 3) % 3;
-  current = id;
-  if (id == 0) {
-    // 粉色 — RG DS Plus 珊瑚粉机身色：平面像素风，深棕描边 + 硬阴影
-    BG = rgb(0xF3CEC9); BG_TOP = BG; BG_BOT = BG;
-    SURFACE = rgb(0xFFF7F4); SURFACE2 = rgb(0xF8E3DE); SURFACE3 = rgb(0xEAC7C1);
-    ACCENT = rgb(0xA5413D); ACCENT_SOFT = rgb(0xF1D0CB);
-    TEXT = rgb(0x3A2223); TEXT_DIM = rgb(0x6B4443); TEXT_FAINT = rgb(0x805755);
-    LINE = rgb(0xD9A6A0); BORDER = rgb(0x4A2B2C); SHADOW = rgb(0xB8847E);
-    OK = rgb(0x1F7E62); BLUE = rgb(0x3F58B5); WARN = rgb(0x8A5316); ERR = rgb(0xB83E3E);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0xFFF9F7);
-  } else if (id == 1) {
-    // 蓝色 — 深靛蓝机身色：平涂背景，亮蓝描边
-    BG = rgb(0x080B1A); BG_TOP = BG; BG_BOT = BG;
-    SURFACE = rgb(0x121931); SURFACE2 = rgb(0x1A2346); SURFACE3 = rgb(0x26325E);
-    ACCENT = rgb(0x6E86FF); ACCENT_SOFT = rgb(0x1E2A57);
-    TEXT = rgb(0xF4F6FF); TEXT_DIM = rgb(0xC0CBEA); TEXT_FAINT = rgb(0x98A6CC);
-    LINE = rgb(0x33406F); BORDER = rgb(0x4A5B9E); SHADOW = rgb(0x04060F);
-    OK = rgb(0x4ECBA1); BLUE = rgb(0x7F97F5); WARN = rgb(0xEFB25E); ERR = rgb(0xF27080);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0xFFFFFF);
-  } else {
-    // 黑色 — EVA 初号机配色：深紫黑底 + 紫色描边 + 荧光绿强调 + 琥珀黄文字（#F4A81B）
-    BG = rgb(0x07050D); BG_TOP = BG; BG_BOT = BG;
-    SURFACE = rgb(0x0F0B19); SURFACE2 = rgb(0x171026); SURFACE3 = rgb(0x221736);
-    ACCENT = rgb(0xB6FF3A); ACCENT_SOFT = rgb(0x14260C);
-    TEXT = rgb(0xF4A81B); TEXT_DIM = rgb(0xDB9A1B); TEXT_FAINT = rgb(0xB57E17);
-    LINE = rgb(0x2B1B48); BORDER = rgb(0x7B3FD8); SHADOW = rgb(0x150B26);
-    OK = rgb(0xB6FF3A); BLUE = rgb(0x9C7CFF); WARN = rgb(0xFF9F1C); ERR = rgb(0xFF5A1F);
-    QQ = rgb(0x2CA9F7); WECHAT = rgb(0x2DCE6A); DISCORD = rgb(0x5865F2); ON_ACCENT = rgb(0x07050D);
-  }
-}
-
-inline int themeFromName(const std::string& name) {
-  if (name == "blue" || name == "蓝色") return 1;
-  if (name == "black" || name == "黑色") return 2;
-  return 0;
-}
-
-inline int nextTheme() {
-  applyTheme(current + 1);
-  return current;
-}
-
-inline const char* currentName() { return NAMES[current]; }
-inline const char* currentLabel() {
-  static const char* const zh[3] = {"粉色", "蓝色", "黑色"};
-  static const char* const en[3] = {"Pink", "Blue", "Black"};
-  return isEn() ? en[current] : zh[current];
-}
 }  // namespace theme
 
 inline Color withAlpha(Color c, int a) {

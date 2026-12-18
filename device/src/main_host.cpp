@@ -116,14 +116,16 @@ int hostDefaultLang() {
 }
 
 int main(int argc, char** argv) {
-  std::string fonts = "D:/WANDA/BananaDeck/device/assets/fonts";
-  std::string out = "D:/WANDA/BananaDeck/build/shots";
+  std::string fonts = "device/assets/fonts";
+  std::string out = "build/shots";
   std::string themeName = "pink";
+  std::string themesDir = "";
   std::string langOpt = "";
   for (int i = 1; i + 1 < argc; ++i) {
     if (std::string(argv[i]) == "--fonts") fonts = argv[++i];
     else if (std::string(argv[i]) == "--out") out = argv[++i];
     else if (std::string(argv[i]) == "--theme") themeName = argv[++i];
+    else if (std::string(argv[i]) == "--themes-dir") themesDir = argv[++i];
     else if (std::string(argv[i]) == "--lang") langOpt = argv[++i];
   }
   // Language: --lang > BANANADECK_LANG / LANG env > Windows UI language.
@@ -134,12 +136,20 @@ int main(int argc, char** argv) {
     if (l < 0) l = hostDefaultLang();
     setLang(l);
   }
-  theme::applyTheme(theme::themeFromName(themeName));
+  theme::initBuiltins();
+  if (!themesDir.empty()) theme::loadThemesFromDir(themesDir);
+  std::string loadedId;
+  if (theme::loadThemeFromPath(themeName, &loadedId)) {
+    theme::applyTheme(theme::themeFromName(loadedId));
+  } else {
+    theme::applyTheme(theme::themeFromName(themeName));
+  }
   Canvas c(1024, 1536);
   if (!c.loadFonts(fonts)) {
     std::fprintf(stderr, "failed to load fonts from %s\n", fonts.c_str());
     return 2;
   }
+  c.applyThemeFonts(theme::FONTS.latin, theme::FONTS.cjk);
   App app;
   double epochNow = 1797325000.0;
   double now = nowSeconds();

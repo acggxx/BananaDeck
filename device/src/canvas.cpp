@@ -15,20 +15,102 @@
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#include "stb_image.h"
 
 namespace bd {
 
 Canvas::Canvas(int w, int h) : w_(w), h_(h), px_(size_t(w) * size_t(h), 0xFF0B0B0E) {}
 
 bool Canvas::loadFonts(const std::string& dir) {
-  bool a = loadFace(faces_[FONT_LATIN], dir + "/PixelifySans-Medium.ttf", 0);
+  defaultFontDir_ = dir;
+  std::string lat = dir + "/PixelifySans-Medium.ttf";
   std::string cjk = dir + "/fusion-pixel-12px-proportional-zh_hans.ttf";
   {
     std::ifstream test(cjk, std::ios::binary);
     if (!test) cjk = dir + "/wqy-microhei.ttc";
   }
+  bool a = loadFace(faces_[FONT_LATIN], lat, 0);
   bool b = loadFace(faces_[FONT_CJK], cjk, 0);
+  if (a) loadedLatinPath_ = lat;
+  if (b) loadedCjkPath_ = cjk;
   return a && b;
+}
+
+void Canvas::applyThemeFonts(const std::string& customLatin, const std::string& customCjk) {
+  std::string defaultLat = defaultFontDir_ + "/PixelifySans-Medium.ttf";
+  std::string defaultCjk = defaultFontDir_ + "/fusion-pixel-12px-proportional-zh_hans.ttf";
+  {
+    std::ifstream test(defaultCjk, std::ios::binary);
+    if (!test) defaultCjk = defaultFontDir_ + "/wqy-microhei.ttc";
+  }
+  std::string targetLat = customLatin.empty() ? defaultLat : customLatin;
+  std::string targetCjk = customCjk.empty() ? defaultCjk : customCjk;
+
+  if (targetLat != loadedLatinPath_) {
+    if (loadFace(faces_[FONT_LATIN], targetLat, 0)) {
+      loadedLatinPath_ = targetLat;
+    } else if (targetLat != defaultLat && loadFace(faces_[FONT_LATIN], defaultLat, 0)) {
+      loadedLatinPath_ = defaultLat;
+    }
+  }
+  if (targetCjk != loadedCjkPath_) {
+    if (loadFace(faces_[FONT_CJK], targetCjk, 0)) {
+      loadedCjkPath_ = targetCjk;
+    } else if (targetCjk != defaultCjk && loadFace(faces_[FONT_CJK], defaultCjk, 0)) {
+      loadedCjkPath_ = defaultCjk;
+    }
+  }
+}
+
+bool Canvas::drawImageCover(int x, int y, int w, int h, const std::string& path, float dim) {
+  if (path.empty() || w <= 0 || h <= 0) return false;
+  int iw = 0, ih = 0, ch = 0;
+  unsigned char* img = stbi_load(path.c_str(), &iw, &ih, &ch, 4);
+  if (!img || iw <= 0 || ih <= 0) {
+    if (img) stbi_image_free(img);
+    return false;
+  }
+  // Cover-crop: scale so image fills (w, h) completely without distortion.
+  float scale = std::max(float(w) / float(iw), float(h) / float(ih));
+  float srcW = float(w) / scale;
+  float srcH = float(h) / scale;
+  float srcX0 = (float(iw) - srcW) * 0.5f;
+  float srcY0 = (float(ih) - srcH) * 0.5f;
+  float keep = 1.0f - clampf(dim, 0.0f, 0.95f);
+
+  int cy0 = std::max(0, y), cy1 = std::min(h_, y + h);
+  int cx0 = std::max(0, x), cx1 = std::min(w_, x + w);
+  for (int yy = cy0; yy < cy1; ++yy) {
+    float sy = srcY0 + (float(yy - y) + 0.5f) / scale - 0.5f;
+    int y0 = std::clamp(int(std::floor(sy)), 0, ih - 1);
+    int y1 = std::min(y0 + 1, ih - 1);
+    float fy = clampf(sy - float(y0), 0.0f, 1.0f);
+    uint32_t* dstRow = px_.data() + size_t(yy) * size_t(w_);
+    for (int xx = cx0; xx < cx1; ++xx) {
+      float sx = srcX0 + (float(xx - x) + 0.5f) / scale - 0.5f;
+      int x0 = std::clamp(int(std::floor(sx)), 0, iw - 1);
+      int x1 = std::min(x0 + 1, iw - 1);
+      float fx = clampf(sx - float(x0), 0.0f, 1.0f);
+
+      const unsigned char* p00 = img + (size_t(y0) * size_t(iw) + size_t(x0)) * 4;
+      const unsigned char* p10 = img + (size_t(y0) * size_t(iw) + size_t(x1)) * 4;
+      const unsigned char* p01 = img + (size_t(y1) * size_t(iw) + size_t(x0)) * 4;
+      const unsigned char* p11 = img + (size_t(y1) * size_t(iw) + size_t(x1)) * 4;
+
+      auto bilerp = [&](int c) {
+        float top = p00[c] + (p10[c] - p00[c]) * fx;
+        float bot = p01[c] + (p11[c] - p01[c]) * fx;
+        return uint8_t(std::clamp(int(std::lround((top + (bot - top) * fy) * keep)), 0, 255));
+      };
+      uint8_t r = bilerp(0), g = bilerp(1), b = bilerp(2);
+      dstRow[xx] = 0xFF000000u | (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(b);
+    }
+  }
+  stbi_image_free(img);
+  return true;
 }
 
 void Canvas::buildStb(Face& f) {
@@ -47,6 +129,7 @@ bool Canvas::loadFace(Face& f, const std::string& path, int index) {
   if (!in.read(reinterpret_cast<char*>(f.data.data()), len)) return false;
   while (!f.data.empty() && f.data.size() % 4) f.data.push_back(0);
   buildStb(f);
+  f.glyphs.clear();
   int off = stbtt_GetFontOffsetForIndex(f.data.data(), index);
   if (off < 0) return false;
   if (!stbtt_InitFont(f.info(), f.data.data(), off)) return false;
