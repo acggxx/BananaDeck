@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "updated_at": "2026-12-18T06:22:33Z",
+  "themes": [
+    {
+      "id": "asuka-02",
+      "version": "1.0.0",
+      "name": {
+        "zh": "明日香",
+        "en": "Asuka"
+      },
+      "author": "zjz1012",
+      "description": "EVA 二号机明日香插画主题：红黑机甲配色 + 半透明悬浮卡片 + 上屏居中大时钟",
+      "min_app_version": "1.0.1",
+      "path": "themes/asuka-02",
+      "theme_json_sha256": "fd0a482d307d110206840aa4adc96ce269554964cfce7853d82ee5735ea3051a",
+      "preview": "themes/asuka-02/preview.png"
+    },
+    {
+      "id": "cyber-green",
+      "version": "1.0.0",
+      "name": {
+        "zh": "赛博绿",
+        "en": "Cyber Green"
+      },
+      "author": "BananaDeck",
+      "description": "深黑渐变底色 + 圆角霓虹绿描边 + 进度条样式仪表卡",
+      "min_app_version": "1.0.1",
+      "path": "themes/cyber-green",
+      "theme_json_sha256": "967d8e05528f8caa9b8cfadce27efa62ee412d120cfa4e7877f717e55b1e7b33",
+      "preview": "themes/cyber-green/preview.png"
+    },
+    {
+      "id": "eva-duo",
+      "version": "1.0.0",
+      "name": {
+        "zh": "香丽",
+        "en": "EVA Duo"
+      },
+      "author": "zjz1012",
+      "description": "EVA 明日香（左·红）× 绫波丽（右·蓝）侧身对望渐变主题，半透明卡片 + 居中大时钟",
+      "min_app_version": "1.0.1",
+      "path": "themes/eva-duo",
+      "theme_json_sha256": "8638f4d3df706c8c8188e046b77fb7b6b8513abbb524f700c37810f8b212e7c8",
+      "preview": "themes/eva-duo/preview.png"
+    },
+    {
+      "id": "minimal-clock",
+      "version": "1.0.0",
+      "name": {
+        "zh": "极简时钟",
+        "en": "Minimal"
+      },
+      "author": "BananaDeck",
+      "description": "上屏居中大时钟 + 下屏 2x2 无独显精简布局，柔和北欧深灰配色",
+      "min_app_version": "1.0.1",
+      "path": "themes/minimal-clock",
+      "theme_json_sha256": "f54eac6fef56944825fb7469bc653d411271cae0f3571d6207ce80a1725abed7",
+      "preview": "themes/minimal-clock/preview.png"
+    }
+  ]
+}

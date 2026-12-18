@@ -61,7 +61,7 @@ static State mockState() {
   s.pc_ip = "192.168.5.19";
   s.pc_port = 47821;
   s.pc_os = "Windows 11";
-  s.pc_ver = "1.0.0";
+  s.pc_ver = "1.0.1";
   s.cpu_pct = 34.0;
   s.has_cpu_pct = true;
   s.cores = {22, 31, 40, 28, 46, 35, 27, 38, 30, 44, 25, 33};
@@ -120,11 +120,13 @@ int main(int argc, char** argv) {
   std::string fonts = "device/assets/fonts";
   std::string out = "build/shots";
   std::string themeName = "pink";
+  std::string themesDir = "";
   std::string langOpt = "";
   for (int i = 1; i + 1 < argc; ++i) {
     if (std::string(argv[i]) == "--fonts") fonts = argv[++i];
     else if (std::string(argv[i]) == "--out") out = argv[++i];
     else if (std::string(argv[i]) == "--theme") themeName = argv[++i];
+    else if (std::string(argv[i]) == "--themes-dir") themesDir = argv[++i];
     else if (std::string(argv[i]) == "--lang") langOpt = argv[++i];
   }
   // Language: --lang > BANANADECK_LANG / LANG env > Windows UI language.
@@ -137,12 +139,25 @@ int main(int argc, char** argv) {
   }
   std::error_code ec;
   std::filesystem::create_directories(out, ec);
-  theme::applyTheme(theme::themeFromName(themeName));
+  if (ec) {
+    std::fprintf(stderr, "cannot create output directory %s: %s\n", out.c_str(),
+                 ec.message().c_str());
+    return 2;
+  }
+  theme::initBuiltins();
+  if (!themesDir.empty()) theme::loadThemesFromDir(themesDir);
+  std::string loadedId;
+  if (theme::loadThemeFromPath(themeName, &loadedId)) {
+    theme::applyTheme(theme::themeFromName(loadedId));
+  } else {
+    theme::applyTheme(theme::themeFromName(themeName));
+  }
   Canvas c(1024, 1536);
   if (!c.loadFonts(fonts)) {
     std::fprintf(stderr, "failed to load fonts from %s\n", fonts.c_str());
     return 2;
   }
+  c.applyThemeFonts(theme::FONTS.latin, theme::FONTS.cjk);
   App app;
   double epochNow = 1797325000.0;
   double now = nowSeconds();
@@ -161,17 +176,26 @@ int main(int argc, char** argv) {
   app.page = 0;
   DateTime dt;
   dt.year = 2026; dt.month = 12; dt.day = 15; dt.wday = 2; dt.hour = 21; dt.min = 36; dt.sec = 32;
+  bool wroteOk = true;
+  auto save = [&](const char* name, int y0, int hh) {
+    const std::string path = out + "/" + name;
+    if (!writeBmp(path, c.pixels().data(), 1024, hh, y0)) {
+      std::fprintf(stderr, "failed to write %s\n", path.c_str());
+      wroteOk = false;
+    }
+  };
+
   app.draw(c, st, dt, now, epochNow);
-  writeBmp(out + "/top.bmp", c.pixels().data(), 1024, 768, 0);
-  writeBmp(out + "/bottom.bmp", c.pixels().data(), 1024, 768, 768);
-  writeBmp(out + "/preview.bmp", c.pixels().data(), 1024, 1536, 0);
+  save("top.bmp", 0, 768);
+  save("bottom.bmp", 768, 768);
+  save("preview.bmp", 0, 1536);
 
   // connection page while connected
   {
     App appc = app;
     appc.page = 1;
     appc.draw(c, st, dt, now, epochNow);
-    writeBmp(out + "/settings.bmp", c.pixels().data(), 1024, 768, 768);
+    save("settings.bmp", 768, 768);
   }
 
   // connection page while searching
@@ -182,9 +206,10 @@ int main(int argc, char** argv) {
     App app2 = app;
     app2.page = 1;
     app2.draw(c, s2, dt, now, epochNow);
-    writeBmp(out + "/connect.bmp", c.pixels().data(), 1024, 768, 768);
-    writeBmp(out + "/top-offline.bmp", c.pixels().data(), 1024, 768, 0);
+    save("connect.bmp", 768, 768);
+    save("top-offline.bmp", 0, 768);
   }
+  if (!wroteOk) return 1;
   std::printf("wrote %s/top.bmp bottom.bmp preview.bmp connect.bmp settings.bmp top-offline.bmp\n", out.c_str());
   return 0;
 }

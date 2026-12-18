@@ -44,7 +44,7 @@ from typing import Any
 
 APP = "bananadeck"
 PROTO = 1
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DEFAULT_TCP_PORT = 47821
 DEFAULT_DISCO_PORT = 47820
 MAX_LINE = 1 << 20

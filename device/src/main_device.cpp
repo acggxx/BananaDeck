@@ -201,7 +201,11 @@ int main(int argc, char** argv) {
 
   std::string dataRoot = "/data/BananaDeck";
   if (const char* r = std::getenv("BANANADECK_ROOT")) dataRoot = r;
+  theme::initBuiltins();
+  int customCount = theme::loadThemesFromDir(dataRoot + "/themes");
+  if (customCount > 0) logf("loaded %d custom theme(s) from %s/themes", customCount, dataRoot.c_str());
   theme::applyTheme(theme::themeFromName(readTrim(dataRoot + "/theme.txt")));
+  canvas.applyThemeFonts(theme::FONTS.latin, theme::FONTS.cjk);
   logf("theme: %s", theme::currentName());
 
   Display display;
@@ -232,6 +236,7 @@ int main(int argc, char** argv) {
   App app;
   auto cycleTheme = [&]() {
     theme::nextTheme();
+    canvas.applyThemeFonts(theme::FONTS.latin, theme::FONTS.cjk);
     app.invalidateBackground();
     saveTheme(dataRoot);
     logf("theme: %s", theme::currentName());
@@ -301,7 +306,8 @@ int main(int argc, char** argv) {
         } else if (in.tapX >= btn1 && in.tapX <= btn1 + bd::ui::ButtonW) {
           if (app.page != 1) logf("tap: page -> 1");
           app.page = 1;
-        } else if (in.tapX >= btn2 && in.tapX <= btn2 + bd::ui::ButtonW) {
+        } else if (in.tapX >= btn2 &&
+                   in.tapX <= btn2 + bd::ui::themeButtonWidth(canvas, theme::currentLabel())) {
           cycleTheme();
         }
       }

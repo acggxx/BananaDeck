@@ -3,11 +3,53 @@
 #include <algorithm>
 #include <cmath>
 
+#include "theme.h"
+
 namespace bd {
 namespace ui {
 namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
+
+int styleRadius(int w, int h) {
+  const int lim = std::max(0, std::min(w, h) / 2);
+  return std::clamp(theme::STYLE.radius, 0, lim);
+}
+
+int styleBorder(int w, int h) {
+  const int lim = std::max(0, std::min(w, h) / 2);
+  return std::clamp(theme::STYLE.borderWidth, 0, lim);
+}
+
+int styleShadow(bool shadow) {
+  if (!shadow || !theme::STYLE.shadowEnabled) return 0;
+  return std::clamp(theme::STYLE.shadowOffset, 0, 12);
+}
+
+// Fills a horizontal band inside a themed card's inner (fill) rounded shape.
+// `topBand` anchors the band at the top inner edge, otherwise at the bottom.
+void innerBand(Canvas& c, int x, int y, int w, int h, int bw, int radius, bool topBand,
+               int bandH, Color color) {
+  if (bandH <= 0 || w <= 2 * bw || h <= 2 * bw) return;
+  const int innerW = w - 2 * bw;
+  const int innerH = h - 2 * bw;
+  const int ri = std::max(0, std::min(radius, std::min(innerW, innerH) / 2) - bw);
+  const int rows = std::min(bandH, innerH);
+  for (int k = 0; k < rows; ++k) {
+    const int dy = topBand ? k : (innerH - rows + k);
+    int inset = 0;
+    if (ri > 0) {
+      const float fromEdge = topBand ? (float(dy) + 0.5f) : (float(innerH - 1 - dy) + 0.5f);
+      const float centerDist = float(ri) - fromEdge;
+      if (centerDist > 0.0f) {
+        const float sq = float(ri) * float(ri) - centerDist * centerDist;
+        inset = int(std::ceil(float(ri) - std::sqrt(std::max(0.0f, sq))));
+      }
+    }
+    const int rowW = innerW - 2 * inset;
+    if (rowW > 0) c.fillRect(x + bw + inset, y + bw + dy, rowW, 1, color);
+  }
+}
 
 void frame(Canvas& c, float x, float y, float w, float h, float stroke,
            Color border, Color fill) {
@@ -41,13 +83,36 @@ std::string fitText(Canvas& c, int size, int maxW, const std::string& s) {
 
 void surface(Canvas& c, int x, int y, int w, int h, Color fill, Color border,
              bool shadow) {
-  if (shadow) c.fillRect(x + Shadow, y + Shadow, w, h, theme::SHADOW);
-  c.fillRect(x, y, w, h, border);
-  c.fillRect(x + Border, y + Border, w - Border * 2, h - Border * 2, fill);
+  const int r = styleRadius(w, h);
+  const int bw = styleBorder(w, h);
+  const int sh = styleShadow(shadow);
+  if (sh > 0) {
+    if (r > 0)
+      c.roundRect(x + sh, y + sh, w, h, r, theme::SHADOW);
+    else
+      c.fillRect(x + sh, y + sh, w, h, theme::SHADOW);
+  }
+  if (r > 0) {
+    c.roundRectBorder(x, y, w, h, r, bw, border, fill);
+  } else if (bw > 0) {
+    c.fillRect(x, y, w, h, border);
+    c.fillRect(x + bw, y + bw, w - bw * 2, h - bw * 2, fill);
+  } else {
+    c.fillRect(x, y, w, h, fill);
+  }
 }
 
 void topAccent(Canvas& c, int x, int y, int w, Color color) {
-  c.fillRect(x + Border, y + Border, w - Border * 2, 4, color);
+  const int ah = std::clamp(theme::STYLE.accentBarHeight, 0, 12);
+  if (ah <= 0 || w <= 0) return;
+  const int bw = styleBorder(w, 64);
+  if (bw > 0 && w <= bw * 2) return;
+  const int r = std::clamp(theme::STYLE.radius, 0, w / 2);
+  if (r <= 0) {
+    c.fillRect(x + bw, y + bw, w - bw * 2, ah, color);
+    return;
+  }
+  innerBand(c, x, y, w, 2 * bw + ah + 2 * r, bw, r, true, ah, color);
 }
 
 void divider(Canvas& c, int y) {
@@ -177,6 +242,9 @@ int headerChip(Canvas& c, int x, int y, const std::string& text, Color dotColor,
   surface(c, x, y, w, 60, theme::SURFACE, theme::BORDER, true);
   Color dot = dotColor;
   dot.a = uint8_t(std::lround(std::clamp(float(dotColor.a) * dotAlpha, 0.0f, 255.0f)));
+  // fillRect now applies the colour's own alpha directly; pre-compensate so the
+  // pulsing chip dot keeps the same effective coverage as the old code path.
+  dot.a = uint8_t(int(float(dot.a) / 255.0f * float(dot.a) + 0.5f));
   c.fillRect(x + 18, y + 24, 12, 12, dot);
   const int lh = c.fontLineHeight(FONT_LATIN, 20);
   c.text(FONT_LATIN, 20, x + 42, y + (60 - lh) / 2, textColor, text);
@@ -186,21 +254,39 @@ int headerChip(Canvas& c, int x, int y, const std::string& text, Color dotColor,
 void button(Canvas& c, int x, int y, const std::string& label, bool selected) {
   surface(c, x, y, ButtonW, ButtonH, selected ? theme::SURFACE2 : theme::SURFACE,
           selected ? theme::ACCENT : theme::BORDER, true);
-  if (selected) c.fillRect(x + 2, y + ButtonH - 6, ButtonW - 4, 4, theme::ACCENT);
+  if (selected) {
+    const int r = styleRadius(ButtonW, ButtonH);
+    const int bw = styleBorder(ButtonW, ButtonH);
+    if (r > 0)
+      innerBand(c, x, y, ButtonW, ButtonH, bw, r, false, 4, theme::ACCENT);
+    else
+      c.fillRect(x + bw, y + ButtonH - 6, ButtonW - bw * 2, 4, theme::ACCENT);
+  }
   textCenter(c, 24, x + 2, y + 2, ButtonW - 4, ButtonH - 4,
              selected ? theme::ACCENT : theme::TEXT, label);
 }
 
+int themeButtonWidth(Canvas& c, const std::string& label) {
+  const int tw = c.textWidth(FONT_LATIN, 24, label);
+  return std::clamp(44 + tw + 14, ButtonW, 200);
+}
+
 void themeButton(Canvas& c, int x, int y, const std::string& label) {
-  surface(c, x, y, ButtonW, ButtonH, theme::SURFACE, theme::BORDER, true);
-  c.fillRect(x + 18, y + 21, 18, 18, theme::ACCENT);
-  c.fillRect(x + 18, y + 21, 18, 2, theme::BORDER);
-  c.fillRect(x + 18, y + 37, 18, 2, theme::BORDER);
-  c.fillRect(x + 18, y + 21, 2, 18, theme::BORDER);
-  c.fillRect(x + 34, y + 21, 2, 18, theme::BORDER);
+  const int w = themeButtonWidth(c, label);
+  surface(c, x, y, w, ButtonH, theme::SURFACE, theme::BORDER, true);
+  const int r = styleRadius(w, ButtonH);
+  if (r > 0) {
+    c.roundRectBorder(x + 18, y + 21, 18, 18, std::min(r, 8), 2, theme::BORDER, theme::ACCENT);
+  } else {
+    c.fillRect(x + 18, y + 21, 18, 18, theme::ACCENT);
+    c.fillRect(x + 18, y + 21, 18, 2, theme::BORDER);
+    c.fillRect(x + 18, y + 37, 18, 2, theme::BORDER);
+    c.fillRect(x + 18, y + 21, 2, 18, theme::BORDER);
+    c.fillRect(x + 34, y + 21, 2, 18, theme::BORDER);
+  }
   const int lh = c.fontLineHeight(FONT_LATIN, 24);
-  c.textEllipsis(FONT_LATIN, 24, x + 44, y + (ButtonH - lh) / 2,
-                 ButtonW - 44 - 18, theme::TEXT, label, 0);
+  c.textEllipsis(FONT_LATIN, 24, x + 44, y + (ButtonH - lh) / 2, w - 44 - 14, theme::TEXT, label,
+                 0);
 }
 
 int keyHintWidth(Canvas& c, const std::string& key, const std::string& desc) {

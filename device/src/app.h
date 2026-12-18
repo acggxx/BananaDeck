@@ -7,6 +7,7 @@
 
 #include "canvas.h"
 #include "model.h"
+#include "theme.h"
 #include "ui_kit.h"
 
 namespace bd {
@@ -36,6 +37,8 @@ class App {
 
  private:
   void drawTop(Canvas& c, const State& st, const DateTime& dt, double now, double epochNow);
+  void drawTopClockCenter(Canvas& c, const State& st, const DateTime& dt, double now,
+                          double epochNow);
   void drawBottom(Canvas& c, const State& st, double now, double epochNow);
   void drawOverview(Canvas& c, const State& st, double epochNow);
   void drawConnection(Canvas& c, const State& st, double now, double epochNow);
@@ -43,7 +46,20 @@ class App {
                       const std::string& sub, Color accent, const std::string& chip, bool chipOk);
   void drawGaugeCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind, const std::string& title,
                      const std::string& sub, Color accent, bool hasPct, double pct,
-                     const std::string& chip, bool chipValid, const std::vector<std::pair<std::string, std::string>>& rows);
+                     const std::string& chip, bool chipValid,
+                     const std::vector<std::pair<std::string, std::string>>& rows);
+  void drawBarCard(Canvas& c, int x, int y, int w, int h, ui::Icon kind, const std::string& title,
+                   const std::string& sub, Color accent, bool hasPct, double pct,
+                   const std::string& chip, bool chipValid,
+                   const std::vector<std::pair<std::string, std::string>>& rows);
+  void drawCpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                     const std::string& style);
+  void drawMemWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                     const std::string& style);
+  void drawGpuWidget(Canvas& c, const State& st, int x, int y, int w, int h,
+                     const std::string& style);
+  void drawNetWidget(Canvas& c, const State& st, int x, int y, int w, int h);
+  void drawSysWidget(Canvas& c, const State& st, int x, int y, int w, int h);
   void drawSpark(Canvas& c, int x, int y, int w, int h, const std::deque<double>& hist,
                  Color color, double scaleMax);
   void drawRadar(Canvas& c, int cx, int cy, int maxR, double now, Color accent);

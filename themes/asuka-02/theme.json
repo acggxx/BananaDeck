@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "asuka-02",
+  "version": "1.0.0",
+  "name": {
+    "zh": "明日香",
+    "en": "Asuka"
+  },
+  "author": "zjz1012",
+  "description": "EVA 二号机明日香插画主题：红黑机甲配色 + 半透明悬浮卡片 + 上屏居中大时钟",
+  "min_app_version": "1.0.1",
+  "base": "black",
+  "colors": {
+    "bg": "#120608",
+    "bg_top": "#120608",
+    "bg_bot": "#120608",
+    "surface": "#18080BD0",
+    "surface2": "#240C10D8",
+    "surface3": "#3A141A",
+    "accent": "#E63946",
+    "accent_soft": "#3D1116",
+    "text": "#FFF3F0",
+    "text_dim": "#F4B8A8",
+    "text_faint": "#C4847A",
+    "line": "#5C1E26",
+    "border": "#E63946",
+    "shadow": "#090204AA",
+    "ok": "#FF9F1C",
+    "blue": "#FF6B6B",
+    "warn": "#FFB703",
+    "err": "#FF2A3C",
+    "on_accent": "#FFF9F7"
+  },
+  "style": {
+    "radius": 8,
+    "border_width": 2,
+    "shadow_offset": 4,
+    "shadow_enabled": true,
+    "accent_bar_height": 4
+  },
+  "background": {
+    "type": "image",
+    "top": "bg_top.jpg",
+    "bottom": "bg_bottom.jpg",
+    "dim": 0.18
+  },
+  "layout": {
+    "top": {
+      "preset": "clock_center"
+    },
+    "bottom": {
+      "preset": "default"
+    }
+  }
+}
