@@ -268,6 +268,7 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 
 - [@acggxx](https://github.com/acggxx) — 项目作者
 - [@Majirefy](https://github.com/Majirefy) — 共享 UI Kit 与界面布局重构（PR #1）
+- [@zjz1012](https://github.com/zjz1012) — 自定义主题与可配置布局系统（PR #2）
 
 ## 许可
 
