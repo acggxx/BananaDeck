@@ -61,7 +61,7 @@ static State mockState() {
   s.pc_ip = "192.168.5.19";
   s.pc_port = 47821;
   s.pc_os = "Windows 11";
-  s.pc_ver = "1.0.1";
+  s.pc_ver = "1.0.2";
   s.cpu_pct = 34.0;
   s.has_cpu_pct = true;
   s.cores = {22, 31, 40, 28, 46, 35, 27, 38, 30, 44, 25, 33};

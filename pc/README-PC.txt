@@ -1,7 +1,7 @@
-BananaDeck — Windows 电脑端（1.0.1）
+BananaDeck — Windows 电脑端（1.0.2）
 
 即开即用，无需安装 Python、pip 或任何运行库：
-1. 解压 BananaDeck-PC-1.0.1.zip，整个文件夹放到任意位置
+1. 解压 BananaDeck-PC-1.0.2.zip，整个文件夹放到任意位置
 2. 双击 BananaDeck-PC.bat 启动（内部运行同目录的 BananaDeck-PC.exe 独立程序；
    Python 运行环境、psutil、WinRT 通知组件都已打包进去）
 3. 保持窗口开着即可，掌机会自动发现这台电脑
