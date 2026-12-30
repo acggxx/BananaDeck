@@ -250,6 +250,48 @@ struct NetClient::Impl {
     std::string lineBuf;
     std::string peerIp;
     int peerPort = 0;
+    std::string curKind;  // "exe" | "cfm" | "bfm"
+    int localTryIdx = 0;
+    int exeFailCount = 0;
+    double lastPreemptCheck = 0.0;
+    double lastExeDropSeen = -1.0;  // ignore stale beacons from before the last exe TCP drop
+
+    auto maxBeaconSeen = [&]() {
+      std::lock_guard<std::mutex> lk(shared.mu);
+      double m = lastExeDropSeen;
+      for (const auto& b : shared.state.beacons) {
+        if (b.seenAt > m) m = b.seenAt;
+      }
+      return m;
+    };
+
+    auto envPort = [](const char* key, int defPort) {
+      const char* v = std::getenv(key);
+      int p = v ? std::atoi(v) : 0;
+      return (p > 0 && p < 65536) ? p : defPort;
+    };
+    const int cfmPort = envPort("BANANADECK_CFM_PORT", 8081);
+    const int bfmPort = envPort("BANANADECK_BFM_PORT", 8080);
+    bool fallbackOn = true;
+    if (const char* fb = std::getenv("BANANADECK_FALLBACK")) {
+      std::string s(fb);
+      if (s == "0" || s == "false" || s == "off") fallbackOn = false;
+    }
+
+    auto closeReset = [&](double now, double backoff, bool clearNtf) {
+      if (tcp >= 0) close(tcp);
+      tcp = -1;
+      welcomed = false;
+      nextConnect = now + backoff;
+      std::lock_guard<std::mutex> lk(shared.mu);
+      State& st = shared.state;
+      st.connected = false;
+      st.source_kind.clear();
+      if (clearNtf) {
+        st.notifies.clear();
+        st.unread_qq = st.unread_discord = 0;
+      }
+    };
 
     while (!stop.load()) {
       double now = nowSeconds();
@@ -258,9 +300,15 @@ struct NetClient::Impl {
         if (rediscover.exchange(false)) {
           targets = broadcastAddrs();
           nextWho = 0.0;
+          lastExeDropSeen = -1.0;
           {
             std::lock_guard<std::mutex> lk(shared.mu);
             shared.state.beacons.clear();
+          }
+          if (tcp >= 0 && (curKind == "cfm" || curKind == "bfm")) {
+            log("rediscover requested: dropping local fallback to re-search PC exe");
+            closeReset(now, 0.1, false);
+            continue;
           }
         }
         if (now >= nextWho) {
@@ -291,6 +339,8 @@ struct NetClient::Impl {
           b.port = int(numOr(j, "port", 47821));
           b.seenAt = now;
           if (b.ip.empty()) b.ip = ipOfSockaddr(from);
+          // Only real PC agent (exe) beacons take part in exe-priority arbitration.
+          if (b.ip == "127.0.0.1") continue;
           std::lock_guard<std::mutex> lk(shared.mu);
           auto it = std::find_if(shared.state.beacons.begin(), shared.state.beacons.end(),
                                  [&](const Beacon& x) { return x.ip == b.ip && x.port == b.port; });
@@ -309,30 +359,96 @@ struct NetClient::Impl {
         }
       }
 
-      // ---- connect / reconnect ----
-      if (tcp < 0 && now >= nextConnect) {
-        nextConnect = now + 1.0;
-        std::string host = manualHost;
-        int port = 47821;
-        if (!host.empty()) {
-          size_t colon = host.find(':');
-          if (colon != std::string::npos) {
-            port = std::atoi(host.substr(colon + 1).c_str());
-            host = host.substr(0, colon);
-          }
-        } else {
-          Beacon pick;
-          bool have = false;
+      // ---- exe-priority hot switch: while using CFM/BFM local fallback, ----
+      // ---- switch back to PC exe within ~2s once an exe beacon appears.  ----
+      if (tcp >= 0 && welcomed && (curKind == "cfm" || curKind == "bfm") && fallbackOn) {
+        if (rediscover.load() || now - lastPreemptCheck >= 1.5) {
+          lastPreemptCheck = now;
+          bool exeFound = false;
           {
             std::lock_guard<std::mutex> lk(shared.mu);
-            double best = -1;
             for (const auto& b : shared.state.beacons) {
-              if (b.seenAt > best) { best = b.seenAt; pick = b; have = true; }
+              if (!b.ip.empty() && b.ip != "127.0.0.1" && now - b.seenAt <= 8.0 && b.seenAt > lastExeDropSeen) {
+                exeFound = true;
+                break;
+              }
             }
           }
-          if (!have) continue;
+          if (exeFound) {
+            log("PC exe beacon online: switching from local CFM/BFM fallback to PC exe");
+            closeReset(now, 0.2, false);
+            continue;
+          }
+        }
+      }
+      if (rediscover.load() && tcp >= 0 && (curKind == "cfm" || curKind == "bfm")) {
+        rediscover.store(false);
+        closeReset(now, 0.1, false);
+        continue;
+      }
+
+      // ---- connect / reconnect (priority: manual host > PC exe > CFM > BFM) ----
+      if (tcp < 0 && now >= nextConnect) {
+        nextConnect = now + 1.0;
+        std::string host;
+        int port = 47821;
+        std::string targetKind;
+        int mport = 47821;
+        bool mIsLocal = false;
+        if (!manualHost.empty()) {
+          mport = 47821;
+          std::string mh = manualHost;
+          size_t colon = mh.find(':');
+          if (colon != std::string::npos) {
+            mport = std::atoi(mh.substr(colon + 1).c_str());
+            mh = mh.substr(0, colon);
+          }
+          mIsLocal = (mh == "127.0.0.1") && (mport == cfmPort || mport == bfmPort);
+        }
+
+        Beacon pick;
+        bool haveExe = false;
+        {
+          std::lock_guard<std::mutex> lk(shared.mu);
+          double best = -1;
+          for (const auto& b : shared.state.beacons) {
+            if (b.ip == "127.0.0.1") continue;
+            if (now - b.seenAt <= 8.0 && b.seenAt > lastExeDropSeen && b.seenAt > best) {
+              best = b.seenAt;
+              pick = b;
+              haveExe = true;
+            }
+          }
+        }
+
+        if (!manualHost.empty() && (!mIsLocal || !fallbackOn)) {
+          host = manualHost.substr(0, manualHost.find(':'));
+          port = mport;
+          targetKind = mIsLocal ? (port == cfmPort ? "cfm" : "bfm") : "exe";
+          // If manual host keeps failing, occasionally fall back to local CFM/BFM too.
+          if (fallbackOn && !mIsLocal && (localTryIdx % 6 == 5)) {
+            targetKind = (localTryIdx % 12 == 5) ? "cfm" : "bfm";
+            host = "127.0.0.1";
+            port = (targetKind == "cfm") ? cfmPort : bfmPort;
+          }
+        } else if (haveExe) {
           host = pick.ip;
           port = pick.port > 0 ? pick.port : 47821;
+          targetKind = "exe";
+          // If exe broadcasts reach us but its TCP port is blocked (e.g. firewall),
+          // fail over to local CFM/BFM after 2 misses and retry exe on every 3rd try.
+          if (fallbackOn && exeFailCount >= 2 && (localTryIdx % 3 != 0)) {
+            targetKind = (localTryIdx % 2 == 0) ? "cfm" : "bfm";
+            host = "127.0.0.1";
+            port = (targetKind == "cfm") ? cfmPort : bfmPort;
+          }
+        } else if (fallbackOn) {
+          targetKind = (localTryIdx % 2 == 0) ? "cfm" : "bfm";
+          host = "127.0.0.1";
+          port = (targetKind == "cfm") ? cfmPort : bfmPort;
+        } else {
+          nextConnect = now + 2.0;
+          continue;
         }
         int fd = socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) continue;
@@ -349,17 +465,23 @@ struct NetClient::Impl {
             freeaddrinfo(res);
           } else {
             close(fd);
+            if (host != "127.0.0.1") exeFailCount++; else localTryIdx++;
+            nextConnect = now + 0.5;
             continue;
           }
         }
         int r = ::connect(fd, reinterpret_cast<struct sockaddr*>(&sa), sizeof(sa));
         if (r < 0 && errno != EINPROGRESS) {
           close(fd);
+          if (host != "127.0.0.1") exeFailCount++; else localTryIdx++;
+          nextConnect = now + 0.5;
           continue;
         }
         struct pollfd pf{fd, POLLOUT, 0};
         if (poll(&pf, 1, 1200) <= 0) {
           close(fd);
+          if (host != "127.0.0.1") exeFailCount++; else localTryIdx++;
+          nextConnect = now + 0.5;
           continue;
         }
         int err = 0;
@@ -367,10 +489,14 @@ struct NetClient::Impl {
         getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &el);
         if (err != 0) {
           close(fd);
+          if (host != "127.0.0.1") exeFailCount++; else localTryIdx++;
+          nextConnect = now + 0.5;
           continue;
         }
         tcp = fd;
         welcomed = false;
+        curKind = targetKind;
+        exeFailCount = 0;
         connectTime = now;
         nextPing = now + 4.0;
         lineBuf.clear();
@@ -405,6 +531,8 @@ struct NetClient::Impl {
                   State& st = shared.state;
                   st.connected = true;
                   st.denied = false;
+                  st.source_kind = curKind.empty() ? "exe" : curKind;
+                  if (curKind == "cfm" || curKind == "bfm") localTryIdx = 0;
                   st.pc_name = strOr(j, "name", "PC");
                   st.pc_ver = strOr(j, "ver", "");
                   st.pc_ip = peerIp;
@@ -413,17 +541,20 @@ struct NetClient::Impl {
                   {
                     std::lock_guard<std::mutex> lk(shared.mu);
                     shared.state.connected = false;
+                    shared.state.source_kind.clear();
                     shared.state.denied = true;
                     shared.state.pc_ip = peerIp;
                   }
                   close(tcp);
                   tcp = -1;
-                  nextConnect = now + 4.0;
+                  localTryIdx++;
+                  nextConnect = now + (curKind == "exe" ? 4.0 : 1.0);
                   break;
                 } else if (t == "state") {
                   std::lock_guard<std::mutex> lk(shared.mu);
                   State& st = shared.state;
                   if (welcomed) st.connected = true;
+                  if (st.source_kind.empty()) st.source_kind = curKind.empty() ? "exe" : curKind;
                   st.pc_ip = peerIp;
                   st.pc_port = peerPort;
                   if (st.pc_name.empty()) {
@@ -468,12 +599,20 @@ struct NetClient::Impl {
           }
         }
         if (tcp < 0) {
+          if (curKind == "exe") {
+            lastExeDropSeen = maxBeaconSeen();
+            log("exe session dropped; falling back to local CFM/BFM until fresh exe beacon");
+          } else if (curKind == "cfm" || curKind == "bfm") {
+            localTryIdx++;
+          }
+          curKind.clear();
           std::lock_guard<std::mutex> lk(shared.mu);
           State& st = shared.state;
           st.connected = false;
+          st.source_kind.clear();
           st.notifies.clear();
           st.unread_qq = st.unread_discord = 0;
-          nextConnect = now + 1.0;
+          nextConnect = now + 0.6;
         }
       }
     }

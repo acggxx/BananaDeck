@@ -43,7 +43,7 @@ from typing import Any
 
 APP = "bananadeck"
 PROTO = 1
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 DEFAULT_TCP_PORT = 47821
 DEFAULT_DISCO_PORT = 47820
 MAX_LINE = 1 << 20
@@ -740,7 +740,7 @@ class Agent:
             if now - last >= 2.0:
                 last = now
                 beacon = {
-                    "app": APP, "proto": PROTO, "name": self.name,
+                    "app": APP, "proto": PROTO, "name": self.name, "role": "pc-exe",
                     "ip": local_ip_for(), "port": self.tcp_port,
                     "disco": self.disco_port, "token": bool(self.token),
                     "ver": VERSION,
@@ -763,7 +763,7 @@ class Agent:
                 continue
             if msg.get("q") == APP + ".who":
                 beacon = {
-                    "app": APP, "proto": PROTO, "name": self.name,
+                    "app": APP, "proto": PROTO, "name": self.name, "role": "pc-exe",
                     "ip": local_ip_for(addr[0]), "port": self.tcp_port,
                     "disco": self.disco_port, "token": bool(self.token),
                     "ver": VERSION,
@@ -847,6 +847,12 @@ class Agent:
                     elif op == "demo_notify":
                         self.hub.push(msg.get("app") or "qq", msg.get("title") or "测试消息",
                                       msg.get("body") or "这是一条来自电脑的测试通知")
+                    elif op == "push_notify":
+                        app_id = str(msg.get("app") or "other")
+                        if app_id not in ("qq", "discord"):
+                            app_id = "other"
+                        self.hub.push(app_id, str(msg.get("title") or "网页消息")[:80],
+                                      str(msg.get("body") or "")[:240])
         except Exception:
             pass
         finally:

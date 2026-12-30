@@ -260,6 +260,8 @@ int main(int argc, char** argv) {
   int lastNotifies = 0;
   double lastDump = -1e9;
   double lastBattPoll = -1e9;
+  double lastThemeFilePoll = -1e9;
+  std::string lastThemeFileSeen = readTrim(dataRoot + "/theme.txt");
   int page = 0;
   // Brightness (0..1000): the volume keys adjust it while BananaDeck runs.
   int brightness = readBrightness();
@@ -399,6 +401,25 @@ int main(int argc, char** argv) {
       shared.state.batt_charging = b.charging;
       shared.state.batt_full = b.full;
     }
+    if (now - lastThemeFilePoll >= 1.0) {
+      lastThemeFilePoll = now;
+      if (!app.themePickerOpen) {
+        std::string tf = readTrim(dataRoot + "/theme.txt");
+        if (!tf.empty() && tf != lastThemeFileSeen) {
+          lastThemeFileSeen = tf;
+          const auto& allT = theme::all();
+          for (size_t i = 0; i < allT.size(); ++i) {
+            if (allT[i].id == tf) {
+              applyThemeIndex(int(i));
+              logf("web theme hot-applied: %s", tf.c_str());
+              break;
+            }
+          }
+        } else if (tf != lastThemeFileSeen) {
+          lastThemeFileSeen = tf;
+        }
+      }
+    }
     State snap = shared.snapshot();
     if (snap.connected != wasConnected || (snap.connected && snap.pc_name != wasPc)) {
       wasConnected = snap.connected;
@@ -427,8 +448,8 @@ int main(int argc, char** argv) {
       static double lastPrint = -1.0;
       if (snap.last_state_time != lastPrint) {
         lastPrint = snap.last_state_time;
-        std::printf("[probe] conn=%d pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d batt=%d\n",
-                    snap.connected ? 1 : 0, snap.pc_name.c_str(), snap.cpu_pct, snap.mem_pct,
+        std::printf("[probe] conn=%d src=%s pc=%s cpu=%.0f mem=%.0f gpu=%.0f notifies=%zu unread=%d/%d batt=%d\n",
+                    snap.connected ? 1 : 0, snap.source_kind.c_str(), snap.pc_name.c_str(), snap.cpu_pct, snap.mem_pct,
                     snap.has_gpu_pct ? snap.gpu_pct : -1.0, snap.notifies.size(), snap.unread_qq,
                     snap.unread_discord, snap.has_batt ? snap.batt_pct : -1);
       }

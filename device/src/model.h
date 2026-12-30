@@ -28,6 +28,7 @@ struct Beacon {
 
 struct State {
   bool connected = false;
+  std::string source_kind;  // "exe" (PC agent), "cfm" (CFM embedded), "bfm" (BFM embedded)
   bool denied = false;
   std::string pc_name, pc_ip, pc_os, pc_ver;
   int pc_port = 0;

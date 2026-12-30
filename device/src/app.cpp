@@ -826,13 +826,13 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
     const int ix = x + 18;
     const int iw = w - 36;
     const std::string title = st.denied ? T("需要配对码", "Pairing code needed")
-                                        : T("正在寻找电脑…", "Looking for your PC…");
-    c.text(FONT_LATIN, 40, ix, y + 18, theme::TEXT, title);
+                                        : T("正在寻找电脑或本机服务…", "Looking for PC or local service…");
+    c.textEllipsis(FONT_LATIN, 40, ix, y + 18, iw, theme::TEXT, title, 0);
     const std::string sub =
         st.denied ? T("请在掌机 token.txt 写入配对码，然后重启应用。",
                       "Write the pairing code into token.txt on the handheld, then restart the app.")
-                  : T("请确认电脑端 BananaDeck 正在运行，且与掌机处在同一 Wi-Fi。",
-                      "Make sure BananaDeck PC is running and both devices are on the same Wi-Fi.");
+                  : T("优先连接电脑端 exe；未开 exe 时自动使用本机 CFM 或 BFM 内嵌服务，可在网页里推送消息与切主题。",
+                      "PC exe is preferred; without it CFM / BFM embedded service is used automatically.");
     const int bodyTop = y + 18 + 48 + 8;
     const int bodyH = c.paragraph(FONT_LATIN, 22, ix, bodyTop, iw, 30, theme::TEXT_DIM, sub, 2);
     int rowsY = bodyTop + bodyH + 16;
@@ -916,11 +916,15 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
     c.textEllipsis(FONT_LATIN, 24, tx + connW + 12, my + (36 - alh) / 2,
                    rightEdge - tx - connW - 12, theme::TEXT, addr, 0);
 
+    const bool isLocal = (st.source_kind == "cfm" || st.source_kind == "bfm");
     const std::string line1 =
-        T("电脑端 ", "PC agent ") +
-        (st.pc_ver.empty() ? std::string("BananaDeck PC") : ("BananaDeck PC " + st.pc_ver)) +
-        T(" · 修改设置后重启电脑端即可生效",
-          " · restart the PC agent after changing settings");
+        isLocal
+            ? T("内嵌服务直连 · 开启电脑 exe 后几秒内自动优先切回",
+                "Embedded service · auto-switches to PC exe once online")
+            : (T("电脑端 ", "PC agent ") +
+               (st.pc_ver.empty() ? std::string("BananaDeck PC") : ("BananaDeck PC " + st.pc_ver)) +
+               T(" · 修改设置后重启电脑端即可生效",
+                 " · restart the PC agent after changing settings"));
     c.textEllipsis(FONT_LATIN, 20, tx, y + 122, rightEdge - tx, theme::TEXT_DIM, line1, 0);
 
     const std::string discovery =
@@ -960,8 +964,10 @@ void App::drawConnection(Canvas& c, const State& st, double now, double epochNow
 void App::drawBottom(Canvas& c, const State& st, double now, double epochNow) {
   const int hy = BY + ui::HeaderY;
   if (page == 0) {
+    const bool isLocal = (st.source_kind == "cfm" || st.source_kind == "bfm");
     const std::string host = st.connected ? hostName(st) : T("未连接", "Offline");
-    const std::string right = st.connected ? T("实时同步中 · 1 秒", "Live sync · 1s")
+    const std::string right = st.connected ? (isLocal ? T("本机模式 · 1 秒", "Local · 1s")
+                                                     : T("实时同步中 · 1 秒", "Live sync · 1s"))
                                             : T("等待连接", "Waiting for PC");
     ui::pageHeader(c, hy, T("电脑状态", "PC Status"), host,
                    st.connected ? theme::OK : theme::TEXT_FAINT, right,

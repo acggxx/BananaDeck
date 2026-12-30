@@ -4,6 +4,16 @@
 
 **BananaOS 双屏电脑副驾** —— 让 RG DS Plus / RG DS 掌机变成电脑的第二块屏幕：上屏是像素大时钟 + QQ / Discord 消息镜像，下屏是电脑实时状态面板（CPU、内存、GPU、网络、系统）。同一 Wi-Fi 局域网直连，无需路由器端口映射、无需登录账号，断网也能继续当时钟用。
 
+## v1.0.3 新增：CFM / BFM / 电脑 exe 三方兼容（exe 优先）
+
+- **网页状态卡片跟随数据源显示**：「🖥 BananaDeck」面板在连上电脑 exe 时直接显示电脑的 CPU/GPU/内存/网络实时数据（另附一行掌机参考温度/内存），未连 exe 时明确标注为掌机本机实时状态。
+- **三种数据源自动兼容**：电脑端 exe 最高优先；未开 exe 时自动连接掌机本机的 **CFM 内嵌服务**（复用 8081 端口）或 **BFM 内嵌服务**（复用 8080 端口）；CFM 不可用时自动试 BFM。
+- **exe 上线自动热切回**：处于 CFM/BFM 本机模式期间持续侦测 PC exe 的 UDP 47820 广播，一旦电脑 exe 上线，约 2 秒内主动断开本地连接并切回电脑 exe（完整电脑遥测 + Windows QQ / Discord 通知）；exe 退出后自动回落本机服务，并屏蔽旧广播残留防抖动。按 `X` 重搜也会立即从本机模式切去搜索 exe。
+- **无需 exe 也有副屏内容与消息推送**：内嵌服务提供掌机本机实时 CPU 占用/频率/温度、GPU 温度、内存、网络速率与开机时长；CFM 与 BFM 通过共享消息总线互通通知（在任一网页推送，另一服务的内嵌客户端也能收到）。
+- **CFM / BFM 网页新增「🖥 BananaDeck」面板**：顶栏一键打开，显示当前连接数据源与优先级规则、掌机本机实时指标；可直接向掌机上屏推送 QQ / Discord / 自定义样式消息或一键测试（若掌机已连电脑 exe，消息自动经 TCP `push_notify` 转发给电脑 exe 广播）；支持网页切换主题（写入 `theme.txt`，1.0.3 掌机程序约 1 秒热换肤无需重启）与一键复制 PC exe 下载地址。
+- **PC exe 新命令**：`client()` 支持 `cmd` `op="push_notify"`（`app`/`title`/`body`），并把广播信标加上 `role: "pc-exe"` 标识。旧版 exe 与新版掌机仍可兼容连接（只是网页通知转发需要 1.0.3 版 exe）。
+- **主题文件热加载**：掌机端每 1 秒检查一次 `theme.txt`，外部修改后自动换肤并刷新字体。
+
 ## v1.0.2 修复
 
 - **下屏启动黑屏修复**：修复从 Ports 打开 BananaDeck 后，下屏要黑屏约半分钟才亮的问题。Ports 启动器会先关闭下屏背光，并在 `/run/banana/panel-off` 写入两行内容（背光路径 + `DSI-1`）；`launch.sh` 现在只取第一行路径，启动瞬间立即恢复下屏背光并清除该文件，不再等系统守护进程发现下屏有画面后才点亮。其余功能与 1.0.1 相同
@@ -76,24 +86,24 @@
 
 ## 掌机安装
 
-发布包（二选一；GitHub Releases 也提供现成下载：<https://github.com/acggxx/BananaDeck/releases/latest>，对应文件名 `BananaDeck-1.0.2-aarch64.zip`、`BananaDeck-1.0.2-root-drop.zip`、`BananaDeck-PC-1.0.2.zip`、`BananaDeck-1.0.2-all-in-one.zip`）：
+发布包（二选一；GitHub Releases 也提供现成下载：<https://github.com/acggxx/BananaDeck/releases/latest>，对应文件名 `BananaDeck-1.0.3-aarch64.zip`、`BananaDeck-1.0.3-root-drop.zip`、`BananaDeck-PC-1.0.3.zip`、`BananaDeck-1.0.3-all-in-one.zip`）：
 
 > **RG DS Plus（1024×768）与 RG DS（640×480）通用同一份 aarch64 包**：显示分辨率自动探测缩放，无需分别打包。
 
-- `dist/BananaDeck-1.0.2-直接放根目录.zip`：**最省事**。解压后把里面的内容原样放到掌机数据分区根目录（能看到 `roms/` 的那一层，一般是 `/data`）即可，包内自带 `BananaDeck/`、`roms/ports/BananaDeck.sh` 和 `roms/ports/images/BananaDeck.png`，不用跑 `install.sh`：
+- `dist/BananaDeck-1.0.3-直接放根目录.zip`：**最省事**。解压后把里面的内容原样放到掌机数据分区根目录（能看到 `roms/` 的那一层，一般是 `/data`）即可，包内自带 `BananaDeck/`、`roms/ports/BananaDeck.sh` 和 `roms/ports/images/BananaDeck.png`，不用跑 `install.sh`：
 
   ```sh
-  scp BananaDeck-1.0.2-直接放根目录.zip root@<掌机IP>:/data/
+  scp BananaDeck-1.0.3-直接放根目录.zip root@<掌机IP>:/data/
   ssh root@<掌机IP>
-  cd /data && unzip -o BananaDeck-1.0.2-直接放根目录.zip
+  cd /data && unzip -o BananaDeck-1.0.3-直接放根目录.zip
   ```
 
-- `dist/BananaDeck-1.0.2-aarch64.zip` / `dist/BananaDeck-1.0.2-直接放根目录.zip`：安装脚本版。解压到任意目录后执行 `sh install.sh`，效果相同：
+- `dist/BananaDeck-1.0.3-aarch64.zip` / `dist/BananaDeck-1.0.3-直接放根目录.zip`：安装脚本版。解压到任意目录后执行 `sh install.sh`，效果相同：
 
   ```sh
-  scp BananaDeck-1.0.2-aarch64.zip root@<掌机IP>:/tmp/
+  scp BananaDeck-1.0.3-aarch64.zip root@<掌机IP>:/tmp/
   ssh root@<掌机IP>
-  cd /tmp && unzip -o BananaDeck-1.0.2-aarch64.zip
+  cd /tmp && unzip -o BananaDeck-1.0.3-aarch64.zip
   sh install.sh
   ```
 
@@ -105,7 +115,7 @@
 
 2. 回到掌机桌面：**Ports 栏** → **BananaDeck**。首次进入如果 Ports 列表没刷新，退出再进一次菜单或重启掌机即可。
 
-3. 电脑端（Windows）运行代理：解压 `dist/BananaDeck-PC-1.0.2.zip`，双击 `BananaDeck-PC.bat`。**无需安装 Python、pip 或任何运行库**，exe 已内置运行时、psutil、Pillow、WinRT 通知组件与 CPU 温度库 LibreHardwareMonitorLib（整个程序约 30 MB，直接调用同目录 `BananaDeck-PC.exe`）。想先看演示：双击 `BananaDeck-PC-demo.bat`，或在掌机端选「连接」页查看指引。
+3. 电脑端（Windows）运行代理：解压 `dist/BananaDeck-PC-1.0.3.zip`，双击 `BananaDeck-PC.bat`。**无需安装 Python、pip 或任何运行库**，exe 已内置运行时、psutil、Pillow、WinRT 通知组件与 CPU 温度库 LibreHardwareMonitorLib（整个程序约 30 MB，直接调用同目录 `BananaDeck-PC.exe`）。想先看演示：双击 `BananaDeck-PC-demo.bat`，或在掌机端选「连接」页查看指引。
 
 4. 要求掌机和电脑在**同一个 Wi-Fi / 局域网**；Windows 防火墙首次弹窗请允许 `BananaDeck-PC.exe` 的**专用网络**访问（UDP 47820 + TCP 47821）。
 
@@ -196,7 +206,7 @@ BananaDeck/
 **UDP 47820 · 发现**
 
 - 电脑端每 2 秒向 `255.255.255.255` 及各网卡广播地址发送 beacon：
-  `{"app":"bananadeck","proto":1,"name":"<主机名>","ip":"192.168.5.19","port":47821,"disco":47820,"token":false,"ver":"1.0.2"}`
+  `{"app":"bananadeck","proto":1,"name":"<主机名>","ip":"192.168.5.19","port":47821,"disco":47820,"token":false,"ver":"1.0.3"}`
 - 掌机每 2 秒广播 `{"q":"bananadeck.who","proto":1}`；电脑端收到后立即回一条单播 beacon。掌机侧 beacon 15 秒过期。
 
 **TCP 47821 · 数据**
@@ -204,7 +214,7 @@ BananaDeck/
 | 方向 | 消息 |
 | --- | --- |
 | 掌机 → 电脑 | `{"t":"hello","proto":1,"device":"RG DS Plus","token":"..."}` |
-| 电脑 → 掌机 | `{"t":"welcome","proto":1,"name":"<主机名>","ver":"1.0.2"}` 或 `{"t":"denied","why":"token"}` |
+| 电脑 → 掌机 | `{"t":"welcome","proto":1,"name":"<主机名>","ver":"1.0.3"}` 或 `{"t":"denied","why":"token"}` |
 | 电脑 → 掌机 | 每 `--interval` 秒（默认 1 s）：`{"t":"state","cpu":{...},"mem":{...},"gpu":{...},"net":{...},"sys":{...},"apps":{"qq":n,"discord":k},"notifies":[...]}` |
 | 电脑 → 掌机 | 新消息即时：`{"t":"notify","id":...,"app":"qq"|"discord","title":"...","body":"...","ts":...}` |
 | 掌机 → 电脑 | `{"t":"ping","ts":...}` → `{"t":"pong","ts":...}`（每 5 秒） |
@@ -261,7 +271,7 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **没有 QQ / Discord 消息**：① 两者都依赖 Windows 通知访问权限——在「设置 → 系统 → 通知」允许 BananaDeck-PC.exe，或重新运行 `BananaDeck-PC.bat` 按提示授权；Discord 还需在客户端「设置 → 通知」里开启桌面通知，并关闭 Windows 专注助手 / 勿扰；② 先用 `BananaDeck-PC.exe --demo` 验证卡片显示。
 - **界面语言不对**：默认跟随系统——掌机读 `/data/banana/settings.conf` 的 `language`（`zh-*` 中文，其它英文），电脑端读 Windows 显示语言；也可用环境变量 `BANANADECK_LANG=zh` 或 `en` 强制指定（掌机端在 `launch.sh` 前设置，电脑端可直接 `set BANANADECK_LANG=en`）。
 - **更换主题**：`SELECT` 键或触摸下屏底部「主题」按钮打开主题选择菜单，按主题名与预览图挑选，确认后生效；也可手动改 `/data/BananaDeck/theme.txt` 为主题 `id` 后重启应用。自定义主题放入 `/data/BananaDeck/themes/<id>/`（或单个 `<id>.json`）即可，格式见 [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md)。
-- **RG DS 能用吗**：可以，直接安装同一份 aarch64 包（`BananaDeck-1.0.2-aarch64.zip` 或 `BananaDeck-1.0.2-直接放根目录.zip`）。程序会从 DRM 读取 RG DS 的 640×480 双面板并按 5/8 缩放 1024×768 逻辑布局，触摸坐标自动归一化，其余功能与 RG DS Plus 相同；日志里会出现 `panel DSI-2 640x480` / `panel DSI-1 640x480` 以及 `logical 1024x768 -> panel 640x480` 字样。
+- **RG DS 能用吗**：可以，直接安装同一份 aarch64 包（`BananaDeck-1.0.3-aarch64.zip` 或 `BananaDeck-1.0.3-直接放根目录.zip`）。程序会从 DRM 读取 RG DS 的 640×480 双面板并按 5/8 缩放 1024×768 逻辑布局，触摸坐标自动归一化，其余功能与 RG DS Plus 相同；日志里会出现 `panel DSI-2 640x480` / `panel DSI-1 640x480` 以及 `logical 1024x768 -> panel 640x480` 字样。
 - **日志**：掌机 `/data/BananaDeck/bananadeck.log`；电脑端直接输出在终端。
 
 ## 贡献者

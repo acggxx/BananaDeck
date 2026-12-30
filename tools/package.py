@@ -42,6 +42,9 @@ README_FIRST = """BananaDeck {ver} —— BananaOS 双屏电脑副驾（aarch64 
 
 启动
   掌机桌面 -> Ports 栏 -> BananaDeck（看不到就先退出 Ports 再进一次）
+  {ver} 三方兼容（电脑 exe > CFM > BFM）：电脑 exe 优先；未开 exe 时自动连本机 CFM(8081)/BFM(8080)
+  内嵌服务，可在 CFM 或 BFM 网页顶栏「🖥 BananaDeck」面板里给掌机上屏发消息、切主题；
+  电脑 exe 上线后约 2 秒自动热切回电脑数据。网页转发通知需新版 PC exe（包内已附带）。
   电脑端：解压 BananaDeck-PC-{ver}.zip，双击 BananaDeck-PC.bat
           （内置独立程序 BananaDeck-PC.exe，无需安装 Python / pip / 任何运行库；
            没开电脑端时可用 BananaDeck-PC-demo.bat 看演示）

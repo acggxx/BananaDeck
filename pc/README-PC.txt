@@ -1,7 +1,7 @@
-BananaDeck — Windows 电脑端（1.0.2）
+BananaDeck — Windows 电脑端（1.0.3）
 
 即开即用，无需安装 Python、pip 或任何运行库：
-1. 解压 BananaDeck-PC-1.0.2.zip，整个文件夹放到任意位置
+1. 解压 BananaDeck-PC-1.0.3.zip，整个文件夹放到任意位置
 2. 双击 BananaDeck-PC.bat 启动（内部运行同目录的 BananaDeck-PC.exe 独立程序；
    Python 运行环境、psutil、WinRT 通知组件都已打包进去）
 3. 保持窗口开着即可，掌机会自动发现这台电脑
@@ -11,6 +11,14 @@ BananaDeck — Windows 电脑端（1.0.2）
    （设置 → 隐私和安全性 → 通知 → 允许 BananaDeck-PC.exe）
 
 消息镜像仅支持 QQ / Discord（Windows 系统通知）；不再支持微信消息。
+
+1.0.3 三方兼容（电脑 exe > CFM > BFM）：
+- 只要开着本电脑端 exe，掌机 BananaDeck 永远优先连电脑 exe（完整电脑监控与 QQ/Discord 通知）。
+- 不开本 exe 时，掌机端会自动连本机 CFM 或 BFM 内嵌服务（复用 8081 / 8080 端口）；
+  此时打开 CFM 或 BFM 网页顶栏的「🖥 BananaDeck」面板，即可给掌机上屏推送消息、切主题。
+- 本 exe 中途打开后，掌机会在约 2 秒内自动从 CFM/BFM 切回电脑数据，无需重启任何程序。
+- 新增对网页通知转发命令 push_notify 的支持（需 1.0.3 版 exe；旧版 exe 只是收不到网页转发通知）。
+- 未运行本 exe 时，掌机连 CFM/BFM 内嵌服务会显示掌机本机数据；运行本 exe 后几秒内自动优先切回电脑数据。
 
 没有开 QQ/Discord，或只是想先看掌机效果：
    双击 BananaDeck-PC-demo.bat（演示模式：假遥测 + 每 7~13 秒推送一条假消息）

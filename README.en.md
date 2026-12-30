@@ -4,6 +4,15 @@
 
 **Dual-screen PC companion for BananaOS** — turns your RG DS Plus / RG DS handheld into a second screen for your PC: the top screen shows a big pixel clock plus mirrored QQ / Discord notifications, while the bottom screen shows live PC stats (CPU, memory, GPU, network, system). Both sides talk directly over the same Wi-Fi LAN — no router port forwarding, no account login, and the clock keeps working offline.
 
+## What's New in v1.0.3 — Three-source compatibility (PC exe > CFM > BFM)
+
+- **Web status cards follow active source**: when connected to PC exe, the "🖥 BananaDeck" web panel displays live PC CPU/GPU/memory/network telemetry (plus a small handheld reference line); without exe it clearly labels values as handheld local telemetry.
+- **Auto multi-source**: PC agent (exe) has top priority. When no exe is online, the handheld automatically connects to local CFM embedded service (multiplexed on CFM's HTTP port 8081) or BFM embedded service (port 8080).
+- **Hot switch to exe**: while on a local fallback, UDP 47820 beacons are monitored and the handheld switches back to PC exe within ~2 seconds of the PC agent coming online; when exe exits it falls back cleanly to CFM without stale-beacon flapping.
+- **Embedded local telemetry & shared notifications**: CFM/BFM supply live handheld CPU usage/clock/temperature, GPU temperature, memory, network rates and uptime, plus a cross-process notification bus so messages pushed from either web page reach connected clients.
+- **Web BananaDeck panel in CFM & BFM**: "🖥 BananaDeck" button in the top bar opens a bilingual panel to view active source/priority, push notifications to the handheld top screen (auto-forwarded to PC exe via `push_notify` when exe is active), switch themes live (`theme.txt` hot reload ~1s), and copy the PC exe download link.
+- **PC agent**: adds `push_notify` cmd handling and `"role": "pc-exe"` in UDP discovery beacons.
+
 ## What's New in v1.0.2
 
 - **Bottom-screen black-screen fix at launch**: opening BananaDeck from Ports no longer leaves the lower screen dark for about half a minute. The Ports launcher parks the bottom panel first and writes two lines to `/run/banana/panel-off` (the backlight path and `DSI-1`); `launch.sh` now reads only the first line's path, turns the bottom backlight on immediately at startup and removes the file, instead of waiting for the system daemon to notice the first bottom-screen frame. Everything else is unchanged from 1.0.1
@@ -76,24 +85,24 @@ Built-in themes use a **flat pixel-grid style**: 40px side margins, a 944px cont
 
 ## Handheld installation
 
-Release packages (choose one; prebuilt downloads are also available on GitHub Releases: <https://github.com/acggxx/BananaDeck/releases/latest> — assets `BananaDeck-1.0.2-aarch64.zip`, `BananaDeck-1.0.2-root-drop.zip`, `BananaDeck-PC-1.0.2.zip`, `BananaDeck-1.0.2-all-in-one.zip`):
+Release packages (choose one; prebuilt downloads are also available on GitHub Releases: <https://github.com/acggxx/BananaDeck/releases/latest> — assets `BananaDeck-1.0.3-aarch64.zip`, `BananaDeck-1.0.3-root-drop.zip`, `BananaDeck-PC-1.0.3.zip`, `BananaDeck-1.0.3-all-in-one.zip`):
 
 > **The same aarch64 package works for both RG DS Plus (1024×768) and RG DS (640×480)**: display resolution is detected and scaled automatically, so no separate builds are needed.
 
-- `dist/BananaDeck-1.0.2-直接放根目录.zip`: **easiest**. Unzip its contents straight into the handheld's data partition root (the level where you can see `roms/`, usually `/data`). It already contains `BananaDeck/`, `roms/ports/BananaDeck.sh` and `roms/ports/images/BananaDeck.png`, so there is no need to run `install.sh`:
+- `dist/BananaDeck-1.0.3-直接放根目录.zip`: **easiest**. Unzip its contents straight into the handheld's data partition root (the level where you can see `roms/`, usually `/data`). It already contains `BananaDeck/`, `roms/ports/BananaDeck.sh` and `roms/ports/images/BananaDeck.png`, so there is no need to run `install.sh`:
 
   ```sh
-  scp BananaDeck-1.0.2-直接放根目录.zip root@<handheld-IP>:/data/
+  scp BananaDeck-1.0.3-直接放根目录.zip root@<handheld-IP>:/data/
   ssh root@<handheld-IP>
-  cd /data && unzip -o BananaDeck-1.0.2-直接放根目录.zip
+  cd /data && unzip -o BananaDeck-1.0.3-直接放根目录.zip
   ```
 
-- `dist/BananaDeck-1.0.2-aarch64.zip` / `dist/BananaDeck-1.0.2-直接放根目录.zip`: installer-script style. Unzip to any directory and run `sh install.sh`; the result is the same:
+- `dist/BananaDeck-1.0.3-aarch64.zip` / `dist/BananaDeck-1.0.3-直接放根目录.zip`: installer-script style. Unzip to any directory and run `sh install.sh`; the result is the same:
 
   ```sh
-  scp BananaDeck-1.0.2-aarch64.zip root@<handheld-IP>:/tmp/
+  scp BananaDeck-1.0.3-aarch64.zip root@<handheld-IP>:/tmp/
   ssh root@<handheld-IP>
-  cd /tmp && unzip -o BananaDeck-1.0.2-aarch64.zip
+  cd /tmp && unzip -o BananaDeck-1.0.3-aarch64.zip
   sh install.sh
   ```
 
@@ -105,7 +114,7 @@ Release packages (choose one; prebuilt downloads are also available on GitHub Re
 
 2. Back on the handheld home screen: **Ports** → **BananaDeck**. If the Ports list has not refreshed on first launch, exit and re-enter the menu or reboot the handheld.
 
-3. Run the PC agent (Windows): unzip `dist/BananaDeck-PC-1.0.2.zip` and double-click `BananaDeck-PC.bat`. **No Python, pip or extra runtime needed** — the exe bundles the runtime, psutil, Pillow and WinRT notification components and the LibreHardwareMonitorLib CPU temperature library (about 30 MB total, calls `BananaDeck-PC.exe` in the same folder). To preview first, double-click `BananaDeck-PC-demo.bat`, or check the "Connection" page on the handheld for guidance.
+3. Run the PC agent (Windows): unzip `dist/BananaDeck-PC-1.0.3.zip` and double-click `BananaDeck-PC.bat`. **No Python, pip or extra runtime needed** — the exe bundles the runtime, psutil, Pillow and WinRT notification components and the LibreHardwareMonitorLib CPU temperature library (about 30 MB total, calls `BananaDeck-PC.exe` in the same folder). To preview first, double-click `BananaDeck-PC-demo.bat`, or check the "Connection" page on the handheld for guidance.
 
 4. The handheld and the PC must be on the **same Wi-Fi / LAN**; when Windows Firewall pops up for the first time, allow **Private networks** for `BananaDeck-PC.exe` (UDP 47820 + TCP 47821).
 
@@ -196,7 +205,7 @@ BananaDeck/
 **UDP 47820 · discovery**
 
 - The PC agent sends a beacon to `255.255.255.255` and each interface's broadcast address every 2 seconds:
-  `{"app":"bananadeck","proto":1,"name":"<hostname>","ip":"192.168.5.19","port":47821,"disco":47820,"token":false,"ver":"1.0.2"}`
+  `{"app":"bananadeck","proto":1,"name":"<hostname>","ip":"192.168.5.19","port":47821,"disco":47820,"token":false,"ver":"1.0.3"}`
 - The handheld broadcasts `{"q":"bananadeck.who","proto":1}` every 2 seconds; the PC agent replies immediately with a unicast beacon. Beacons on the handheld expire after 15 seconds.
 
 **TCP 47821 · data**
@@ -204,7 +213,7 @@ BananaDeck/
 | Direction | Message |
 | --- | --- |
 | Handheld → PC | `{"t":"hello","proto":1,"device":"RG DS Plus","token":"..."}` |
-| PC → handheld | `{"t":"welcome","proto":1,"name":"<hostname>","ver":"1.0.2"}` or `{"t":"denied","why":"token"}` |
+| PC → handheld | `{"t":"welcome","proto":1,"name":"<hostname>","ver":"1.0.3"}` or `{"t":"denied","why":"token"}` |
 | PC → handheld | Every `--interval` seconds (default 1 s): `{"t":"state","cpu":{...},"mem":{...},"gpu":{...},"net":{...},"sys":{...},"apps":{"qq":n,"discord":k},"notifies":[...]}` |
 | PC → handheld | New message, immediately: `{"t":"notify","id":...,"app":"qq"|"discord","title":"...","body":"...","ts":...}` |
 | Handheld → PC | `{"t":"ping","ts":...}` → `{"t":"pong","ts":...}` (every 5 seconds) |
@@ -261,7 +270,7 @@ printf '%s\n' /data/roms/ports/BananaDeck.sh > /run/banana/launch
 - **No QQ / Discord messages**: both rely on Windows notification access — allow BananaDeck-PC.exe under Settings → System → Notifications, or rerun `BananaDeck-PC.bat` and accept the prompt; for Discord also enable desktop notifications in its settings and keep Windows Focus Assist / Do Not Disturb from blocking them. Then verify card rendering with `BananaDeck-PC.exe --demo`.
 - **Wrong UI language**: it follows the system by default — the handheld reads `language` from `/data/banana/settings.conf` (`zh-*` → Chinese, anything else → English), the PC agent reads the Windows display language; set `BANANADECK_LANG=zh` or `en` to force one (export it before `launch.sh` on the handheld, or `set BANANADECK_LANG=en` on Windows).
 - **Changing the theme**: press `SELECT` or touch the "Theme" button at the bottom of the lower screen to open the theme picker, then choose by theme name and preview image; you can also set `/data/BananaDeck/theme.txt` to a theme `id` and restart the app. Drop custom themes into `/data/BananaDeck/themes/<id>/` (or a single `<id>.json`); see [docs/CUSTOM_THEMES.md](docs/CUSTOM_THEMES.md).
-- **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.2-aarch64.zip` or `BananaDeck-1.0.2-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
+- **Does the RG DS work?**: yes — install the same aarch64 package (`BananaDeck-1.0.3-aarch64.zip` or `BananaDeck-1.0.3-直接放根目录.zip`). The app reads the RG DS's 640×480 dual panels from DRM and scales the 1024×768 logical layout by 5/8; touch coordinates are normalized automatically and all other features match the RG DS Plus. The log will show `panel DSI-2 640x480` / `panel DSI-1 640x480` and `logical 1024x768 -> panel 640x480`.
 - **Logs**: handheld `/data/BananaDeck/bananadeck.log`; PC agent prints directly to the terminal.
 
 ## Contributors
